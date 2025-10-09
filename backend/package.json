@@ -1,0 +1,45 @@
+{
+  "name": "task-management-ai-backend",
+  "version": "1.0.0",
+  "description": "AI-Powered Task Management System Backend built with Fastify",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "lint": "eslint \"**/*.js\"",
+    "lint:fix": "eslint \"**/*.js\" --fix",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "fastify",
+    "mern",
+    "ai",
+    "gemini",
+    "task-management"
+  ],
+  "author": "Fardin Khan",
+  "license": "ISC",
+  "dependencies": {
+    "@fastify/compress": "^8.1.0",
+    "@fastify/cookie": "^11.0.2",
+    "@fastify/cors": "^11.1.0",
+    "@fastify/helmet": "^13.0.2",
+    "@fastify/rate-limit": "^10.3.0",
+    "@google/genai": "^1.22.0",
+    "bcrypt": "^6.0.0",
+    "bullmq": "^5.61.0",
+    "cloudinary": "^2.7.0",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.1",
+    "ioredis": "^5.8.1",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.19.1",
+    "nodemailer": "^7.0.9",
+    "socket.io": "^4.8.1",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  }
+}
