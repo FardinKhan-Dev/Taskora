@@ -1,0 +1,69 @@
+services:
+  # --- 1. API Service (Production Build) ---
+  api:
+    container_name: task_api_prod
+    # Use the default production Dockerfile
+    build:
+      context: .
+    # Use the standard start command (CMD ["npm", "start"] from Dockerfile)
+    ports:
+      - "3000:3000"
+    # Use production environment variables
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - mongodb
+      - redis
+    # Add restart policy for stability
+    restart: always
+
+  # --- 2. Worker Service (BullMQ) ---
+  worker:
+    container_name: task_worker_prod
+    build:
+      context: .
+    # Run the worker start command directly
+    command: npm start worker # Assuming your package.json starts the worker in production
+    env_file:
+      - .env.production
+    environment:
+      - NODE_ENV=production
+    depends_on:
+      - api
+      - redis
+      - mongodb
+    restart: always
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+
+  # --- 3. MongoDB Database ---
+  mongodb:
+    container_name: task_db_prod
+    image: mongo:6.0
+    volumes:
+      - mongo-data:/data/db
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_DATABASE=taskmanager_prod
+    restart: always
+
+  # --- 4. Redis Cache & Queue Backend ---
+  redis:
+    container_name: task_redis_prod
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    # Critical: Use append-only file (AOF) for data durability in production
+    command: ["redis-server", "--appendonly", "yes"] 
+    volumes:
+      - redis-data:/data
+    restart: always
+
+volumes:
+  mongo-data:
+  redis-data:

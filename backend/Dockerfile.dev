@@ -1,0 +1,29 @@
+# Dockerfile.dev
+
+# Use an official Node image for development
+FROM node:20-alpine AS development
+
+# Set the working directory inside the container
+WORKDIR /usr/src/app
+
+# Install nodemon globally for hot reloading
+RUN npm install -g nodemon
+
+# Copy package.json and package-lock.json first to cache dependencies layer
+COPY package*.json ./
+
+# Install development and production dependencies
+RUN npm install
+
+# Copy all application code
+COPY . .
+
+# Use a non-root user for security
+# The 'node' user is usually available in official Node.js images
+USER node
+
+# Expose the port your Fastify server runs on (e.g., 3000)
+EXPOSE 3000
+
+# Command to run the application using nodemon for automatic restarts
+CMD ["npm", "run", "dev",]

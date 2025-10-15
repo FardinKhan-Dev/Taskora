@@ -1,0 +1,106 @@
+import { Worker } from 'bullmq';
+import pino from 'pino';
+import { connection } from './config/redis.js';
+import { QueueNames } from './services/queueService.js';
+import { aiProcessor } from './queues/processors/ai.processor.js';
+import { emailProcessor } from './utils/processors/email.processor.js';
+import { reminderProcessor } from './utils/processors/reminder.processor.js';
+import { notificationProcessor } from './utils/processors/notification.processor.js';
+
+
+const isDev = process.env.NODE_ENV !== 'production';
+const workerLogger = pino({
+    name: 'bullmq-worker',
+    level: 'info',
+    transport: isDev ? { 
+        target: 'pino-pretty',
+        options: {
+            translateTime: 'SYS:HH:MM:ss Z',
+            ignore: 'pid,hostname,name'
+        }
+    } : undefined,
+});
+
+workerLogger.info('BullMQ Worker starting and connected to Redis.');
+
+const defaultJobOptions = {
+    removeOnComplete: { count: 1000 },
+    removeOnFail: { count: 5000 },
+    attempts: 3,
+        backoff: {
+            type: 'exponential',
+            delay: 5000,
+        } 
+};
+
+const aiWorker = new Worker(QueueNames.AI, aiProcessor, {
+    connection, 
+    concurrency: 2,
+});
+
+const emailWorker = new Worker(QueueNames.EMAIL, emailProcessor, {
+    connection,
+    concurrency: 5,
+    defaultJobOptions
+});
+
+const scheduledWorker = new Worker(QueueNames.SCHEDULED, reminderProcessor, { 
+    connection, 
+    concurrency: 1,
+});
+
+const notificationWorker = new Worker(QueueNames.NOTIFICATION, notificationProcessor, {
+     connection, 
+     concurrency: 10,
+     defaultJobOptions
+});
+
+
+
+const handleCompletion = (job) => {
+    workerLogger.info({ jobId: job.id, jobName: job.name, queue: job.queue.name, result: job.returnvalue }, 'Job completed successfully.');
+};
+
+const handleFailure = (job, err) => {
+    workerLogger.error({ 
+        jobId: job.id, 
+        jobName: job.name, 
+        queue: job.queue.name, 
+        error: err.message, 
+        attemptsMade: job.attemptsMade,
+        stack: err.stack 
+    }, 'Job failed after all retries. Requires manual inspection.');
+};
+
+aiWorker.on('completed', handleCompletion);
+aiWorker.on('failed', handleFailure); 
+
+emailWorker.on('completed', handleCompletion);
+emailWorker.on('failed', handleFailure);
+
+scheduledWorker.on('completed', handleCompletion);
+scheduledWorker.on('failed', handleFailure);
+
+notificationWorker.on('completed', handleCompletion);
+notificationWorker.on('failed', handleFailure);
+
+
+
+const shutdown = async () => {
+    workerLogger.warn('Shutting down workers...');
+    try {
+        await aiWorker.close();
+        await emailWorker.close();
+        await scheduledWorker.close();
+        await notificationWorker.close();
+        await connection.quit();
+        workerLogger.info('All workers and Redis connection closed cleanly.');
+        process.exit(0);
+    } catch (e) {
+        workerLogger.error({ error: e.message }, 'Error during graceful shutdown.');
+        process.exit(1);
+    }
+};
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
