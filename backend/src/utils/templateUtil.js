@@ -8,7 +8,7 @@ dotenv.config({path: './.env'});
 
 
 const templateCache = {};
-const TEMPLATES_DIR = path.resolve('backend', 'src', 'templates');
+const TEMPLATES_DIR = path.resolve('src', 'templates');
 
 const getTemplate = async (templateName) => {
     if (templateCache[templateName]) {
@@ -19,6 +19,8 @@ const getTemplate = async (templateName) => {
     
     try {
         const source = await fs.readFile(filePath, 'utf-8');
+        console.log("Source", source);
+        
         const template = handlebars.compile(source);
         templateCache[templateName] = template;
         return template;

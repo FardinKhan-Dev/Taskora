@@ -21,7 +21,7 @@ services:
     depends_on:
       - mongodb
       - redis
-    command: nodemon --legacy-watch backend/src/server.js
+    command: ["/bin/sh", "-c", "nodemon --legacy-watch src/server.js | pino-pretty"]
   # --- 2. Worker Service (BullMQ) ---
   worker:
     container_name: task_worker_dev
@@ -29,7 +29,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile.dev
     # Run the worker start command
-    command: nodemon --legacy-watch backend/src/worker.js
+    command: ["/bin/sh", "-c", "nodemon --legacy-watch src/worker.js | pino-pretty"]
     volumes:
       - ./backend/src:/usr/src/app/src
       - /usr/src/app/node_modules

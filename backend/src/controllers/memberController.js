@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import User from '../models/UserModel.js';
 import Task from '../models/TaskModel.js';
 import Project from '../models/ProjectModel.js';
@@ -5,14 +6,15 @@ import ProjectMember from '../models/ProjectMemberModel.js';
 import CustomError from '../utils/customError.js';
 import customResponse from '../utils/customResponse.js';
 import { checkProjectAdmin } from './projectController.js';
-import { deleteCache } from '../services/cacheService.js';
-import { getUserProjectsKey,  getProjectKey, getProjectMembersListKey } from '../services/cacheService.js';
+import { getIoInstance } from '../plugins/socketio.plugin.js';
+import { getCache, setCache, deleteCache, getUserProjectsKey, getProjectTasksListKey, getProjectKey, getProjectMembersListKey } from '../services/cacheService.js';
 
 const checkProjectMember = async (projectId, userId) => {
-    const member = await ProjectMember.findOne({ 
-        project: projectId, 
+    const member = await ProjectMember.findOne({
+        project: projectId,
         user: userId,
     });
+
     if (!member) {
         throw CustomError.Forbidden('Access denied. You are not an active member of this project.');
     }
@@ -28,12 +30,12 @@ const getProjectMembers = async (request, reply) => {
 
     const cachedMembers = await getCache(cacheKey);
     if (cachedMembers) {
-        return customResponse(reply, 200, `${cachedMembers.length} members retrieved from cache.`, { 
-            members: cachedMembers 
+        return customResponse(reply, 200, `${cachedMembers.length} members retrieved from cache.`, {
+            members: cachedMembers
         });
     }
 
-    const members = await ProjectMember.find({ project: projectId})
+    const members = await ProjectMember.find({ project: projectId })
         .populate('user', 'name email avatar')
         .select('user role status');
 
@@ -43,7 +45,7 @@ const getProjectMembers = async (request, reply) => {
         role: m.role,
     }));
 
-    await setCache(cacheKey, memberList, 3600);
+    await setCache(cacheKey, memberList);
 
     return customResponse(
         reply,
@@ -55,17 +57,17 @@ const getProjectMembers = async (request, reply) => {
 
 const addMember = async (request, reply) => {
     const projectId = request.params.projectId;
-    const { email, role } = request.body;
+    const { memberUserId, role } = request.body;
     const requestorId = request.user._id;
-
 
     await checkProjectAdmin(projectId, requestorId);
 
+    const memberId = new mongoose.Types.ObjectId(memberUserId)
 
-    const invitedUser = await User.findOne({ email });
+    const invitedUser = await User.findOne(memberId);
     if (!invitedUser) {
         // In Future, send an invite email here instead of throwing 404
-        throw CustomError.NotFound(`User with email ${email} not found.`);
+        throw CustomError.NotFound(`User not found.`);
     }
 
     if (invitedUser._id.equals(requestorId)) {
@@ -87,14 +89,20 @@ const addMember = async (request, reply) => {
 
 
     await member.populate('user', 'name email avatar');
+    await member.populate({
+        path: 'project',
+        select: 'name description status membersCount owner createdAt updatedAt',
+    });
 
+
+    await deleteCache(getUserProjectsKey(member.user._id));
     await deleteCache(getProjectKey(projectId));
     await deleteCache(getProjectMembersListKey(projectId));
 
-    const io = request.server.io;
+    const io = getIoInstance();
     const projectRoom = `project:${projectId}`;
-    io.to(projectRoom).emit('memberJoined', { projectId, member });
-    io.to(member.user.toString()).emit('projectInvitation', { projectId }); 
+    io.to(projectRoom).emit('memberJoined', { projectId, member, addedBy: requestorId });
+    io.to(member.user._id.toString()).emit('projectInvitation', { member, project: member.project });
 
     return customResponse(
         reply,
@@ -130,15 +138,17 @@ const updateMemberRole = async (request, reply) => {
     await member.save();
 
     await member.populate('user', 'name email avatar');
+    await member.populate('project', 'name');
 
-    await deleteCache(getUserProjectsKey(memberId));
+    await deleteCache(getUserProjectsKey(member.user._id));
     await deleteCache(getProjectKey(projectId));
     await deleteCache(getProjectMembersListKey(projectId));
 
-    const io = request.server.io;
+    const io = getIoInstance();
     const projectRoom = `project:${projectId}`;
-    io.to(projectRoom).emit('memberRoleCahnged', { projectId, member });
-    io.to(member.user.toString()).emit('roleChanged', { projectId }); 
+    io.to(projectRoom).emit('memberRoleChanged', { projectId, member, updatedBy: requestorId });
+    io.to(member.user._id.toString()).emit('roleChanged', { member, projectId });
+
 
     return customResponse(
         reply,
@@ -172,27 +182,30 @@ const removeMember = async (request, reply) => {
         throw CustomError.BadRequest("Use the dedicated 'leave project' route to remove yourself.");
     }
 
+    await member.populate('user', 'name');
+    await member.populate('project', 'name');
+
     await ProjectMember.findByIdAndDelete(memberId);
 
-    await Task.updateMany(
-        { 
-            project: projectId, 
-            assignedTo: memberId 
+    const updatedTask = await Task.updateMany(
+        {
+            project: projectId,
+            assignedTo: member.user._id
         },
-        { $set: { assignedTo: null } }
+        { $set: { assignedTo: null } },
+        { new: true }
     );
 
-    
-    await deleteCache(getUserProjectsKey(memberId));
+    await deleteCache(getUserProjectsKey(member.user._id));
     await deleteCache(getProjectKey(projectId));
     await deleteCache(getProjectTasksListKey(projectId));
-    await deleteCache(getProjectMembersListKey(projectId)); 
+    await deleteCache(getProjectMembersListKey(projectId));
 
-    const io = request.server.io;
+    const io = getIoInstance();
     const projectRoom = `project:${projectId}`;
 
-    io.to(projectRoom).emit('memberLeft', { projectId, userId: memberId });
-    io.to(memberId.toString()).emit('memberRemoved', { projectId });
+    io.to(projectRoom).emit('memberLeft', { projectId, member, removedBy: requestorId });
+    io.to(member.user._id.toString()).emit('memberRemoved', { member, project: member.project });
 
     return customResponse(
         reply,

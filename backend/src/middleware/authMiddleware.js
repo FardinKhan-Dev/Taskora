@@ -1,14 +1,20 @@
-import { verifyToken } from '../services/jwtService.js';
+import { verifyToken, ACCESS_COOKIE_NAME } from '../services/jwtService.js';
 import CustomError from '../utils/customError.js';
 import User from '../models/UserModel.js';
+
 
 export const verifyJWT = async (request, _) => {
     let token;
 
-    const authHeader = request.headers.authorization;
-    if (authHeader && authHeader.startsWith('Bearer')) {
-        token = authHeader.split(' ')[1];
+    if (request.cookies?.[ACCESS_COOKIE_NAME]) {
+        token = request.cookies[ACCESS_COOKIE_NAME];
+        console.log('Token found in cookie:', ACCESS_COOKIE_NAME);
+    } else if (request.headers.authorization && request.headers.authorization.startsWith('Bearer')) {
+        token = request.headers.authorization.split(' ')[1];
+        console.log('Token found in Authorization header.');
     }
+    
+    
 
     if (!token) {
         throw CustomError.Unauthorized('You are not logged in. Please log in to get access.');
@@ -19,7 +25,7 @@ export const verifyJWT = async (request, _) => {
     try {
         decoded = verifyToken(token, 'access');
     } catch (err) {
-        throw err;
+        throw CustomError.Unauthorized('Invalid or expired token.'); 
     }
 
     const currentUser = await User.findById(decoded.id).select('name email role avatar preferences');
@@ -27,8 +33,8 @@ export const verifyJWT = async (request, _) => {
     if (!currentUser) {
         throw CustomError.Unauthorized('The user belonging to this token no longer exists.');
     }
-    
-    currentUser = request.user;
+
+    request.user = currentUser;
 };
 
 

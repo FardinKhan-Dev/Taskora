@@ -19,7 +19,7 @@ const transporter = nodemailer.createTransport({
 });
 
 export async function sendEmail(mailOptions) {
-    if (!process.env.SENDER_EMAIL || !process.env.SMTP_HOST) {
+    if (!process.env.EMAIL_FROM || !process.env.EMAIL_HOST) {
         throw new CustomError("SMTP configuration is incomplete. Cannot send email.", 500);
     }
 
@@ -35,7 +35,7 @@ export async function sendEmail(mailOptions) {
     }
     
     const defaultMailOptions = {
-        from: process.env.SENDER_EMAIL
+        from: process.env.EMAIL_FROM
     };
 
     try {

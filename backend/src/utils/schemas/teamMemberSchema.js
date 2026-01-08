@@ -1,0 +1,18 @@
+import { z } from 'zod';
+
+export const addTeamMemberSchema = z.object({
+    email: z.string({
+        required_error: "Email is required to add a team member."
+    })
+    .email("Invalid email format.")
+    .trim()
+    .toLowerCase(),
+}).strict();
+
+const objectIdSchema = z.string()
+    .length(24, "ID must be a 24-character hexadecimal string.") 
+    .regex(/^[0-9a-fA-F]{24}$/, "ID must contain only hexadecimal characters (0-9, a-f).");
+
+export const removeTeamMemberSchema = z.object({
+    memberId: objectIdSchema,
+});

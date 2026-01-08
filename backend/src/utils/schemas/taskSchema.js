@@ -15,17 +15,17 @@ const zPositiveInt = z.string().optional().refine(val => {
 
 export const getAllTasksSchema = z.object({
     projectId: z.string().optional().describe('Filter by Project ID for project tasks.'),
-    
+
     status: z.enum(['Todo', 'InProgress', 'Blocked', 'Done'])
-             .optional().describe('Filter by task status.'),
-             
+        .optional().describe('Filter by task status.'),
+
     priority: z.enum(['Low', 'Medium', 'High', 'Urgent'])
-               .optional().describe('Filter by task priority.'),
-               
+        .optional().describe('Filter by task priority.'),
+
     search: z.string().trim().optional().describe('Text search across title and description.'),
 
     sort: z.enum(['createdAt_asc', 'createdAt_desc', 'priority_desc', 'dueDate_asc'])
-           .optional().describe('Sort criteria, e.g., priority_desc.'),
+        .optional().describe('Sort criteria, e.g., priority_desc.'),
 
     page: zPositiveInt.describe('The page number for results (starts at 1).'),
 
@@ -37,13 +37,27 @@ export const getAllTasksSchema = z.object({
 
 export const createTaskSchema = z.object({
     title: z.string().trim().min(3, 'Title must be at least 3 characters long.'),
-    description: z.string().trim().optional(),
+    description: z.string().trim().min(10, 'Description must be at least 10 characters long.'),
+    status: z.enum(['To Do', 'In Progress', 'Done', 'Review', 'Blocked']).optional(),
     priority: z.enum(['Low', 'Medium', 'High', 'Urgent']).optional(),
     category: z.string().trim().max(50).optional(),
-    dueDate: z.string().pipe(z.coerce.date()).optional().nullable(),
-    tags: z.array(z.string().trim()).optional(),
+    dueDate: z.string().min(1, 'Due date is required.'),
+    tags: z.preprocess(
+        (val) => {
+            if (typeof val === 'string') {
+                return val
+                    .split(',')
+                    .map((t) => t.trim())
+                    .filter((t) => t.length > 0);
+            }
+            return val;
+        },
+        z.array(z.string().trim()).optional()
+    ),
     subtasks: z.array(subtaskSchema).optional(),
+    assignedTo: z.string().optional().nullable(),
 });
+
 
 
 export const updateTaskSchema = z.object({
@@ -52,8 +66,19 @@ export const updateTaskSchema = z.object({
     status: z.enum(['To Do', 'In Progress', 'Done', 'Review', 'Blocked']).optional(),
     priority: z.enum(['Low', 'Medium', 'High', 'Urgent']).optional(),
     category: z.string().trim().max(50).optional(),
-    dueDate: z.string().pipe(z.coerce.date()).optional().nullable(),
-    tags: z.array(z.string().trim()).optional(),
+    dueDate: z.string().min(1, 'Due date is required.'),
+    tags: z.preprocess(
+        (val) => {
+            if (typeof val === 'string') {
+                return val
+                    .split(',')
+                    .map((t) => t.trim())
+                    .filter((t) => t.length > 0);
+            }
+            return val;
+        },
+        z.array(z.string().trim()).optional()
+    ),
     subtasks: z.array(subtaskSchema).optional(),
     assignedTo: z.string().optional().nullable(),
 }).refine(data => Object.keys(data).length > 0, {

@@ -1,4 +1,4 @@
-import { 
+import {
     getTask,
     getAllTasks,
     createTask,
@@ -8,36 +8,57 @@ import {
     setTaskReminder,
     cancelTaskReminder
 } from '../controllers/taskController.js';
-import {verifyJWT} from '../middleware/authMiddleware.js';
+import { verifyJWT } from '../middleware/authMiddleware.js';
+import {
+    requireOwnership,
+    canModifyTask,
+    canDeleteTask
+} from '../middleware/authorizationMiddleware.js';
 import { createTaskSchema, updateTaskSchema, getAllTasksSchema } from '../utils/schemas/taskSchema.js';
 
 
 const taskRoutes = (fastify, _, done) => {
     fastify.addHook('preHandler', verifyJWT);
-    fastify.get('/tasks/', {
+
+    // Create new task
+    fastify.post('/', {
+        schema: { body: createTaskSchema }
+    }, createTask);
+
+    // Get all tasks for the authenticated user
+    fastify.get('/alltasks', {
         schema: {
             querystring: getAllTasksSchema,
         }
     }, getAllTasks);
 
-    fastify.post('/', {config: { rateLimit: { max: 30, timeWindow: '1 minute' } }, schema: { body: createTaskSchema } }, createTask);
-    
     fastify.get('/categories', getUniquePersonalCategories);
 
-    
-    fastify.get('/:id', getTask);
+    // Get a single task by ID
+    fastify.get('/:id', { preHandler: [requireOwnership('task')] }, getTask);
 
-    fastify.patch('/:id', { schema: { body: updateTaskSchema } }, updateTask);
+    // Update a task
+    fastify.patch('/:id', {
+        schema: { body: updateTaskSchema },
+        preHandler: [
+            requireOwnership('task'),
+            canModifyTask
+        ]
+    }, updateTask);
 
-    fastify.delete('/:id', deleteTask);
-
-    fastify.get('/projects/:projectId/tasks', getAllTasks);
+    fastify.delete('/:id', {
+        preHandler: [canDeleteTask]
+    }, deleteTask);
 
     fastify.post('/projects/:projectId/tasks', { schema: { body: createTaskSchema } }, createTask);
 
-    fastify.post('/:id/reminder', setTaskReminder);
+    fastify.post('/:id/reminder', {
+        preHandler: [requireOwnership('task')]
+    }, setTaskReminder);
 
-    fastify.delete('/:id/reminder', cancelTaskReminder);
+    fastify.delete('/:id/reminder', {
+        preHandler: [requireOwnership('task')]
+    }, cancelTaskReminder);
 
     done();
 };

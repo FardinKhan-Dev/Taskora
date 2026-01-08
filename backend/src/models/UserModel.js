@@ -1,6 +1,7 @@
+
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
-import crypto from 'crypto'; 
+import crypto from 'crypto';
 import CustomError from '../utils/customError.js';
 
 const userSchema = new mongoose.Schema({
@@ -29,7 +30,7 @@ const userSchema = new mongoose.Schema({
     },
     avatar: {
         type: String,
-        default: 'default.png',
+        default: 'profile.png',
     },
     isVerified: {
         type: Boolean,
@@ -48,17 +49,28 @@ const userSchema = new mongoose.Schema({
         theme: { type: String, default: 'system' },
         notifications: { type: Boolean, default: true },
     },
+    // Account lockout fields
+    loginAttempts: {
+        type: Number,
+        default: 0,
+    },
+    lockUntil: {
+        type: Date,
+    },
     personalAnalytics: {
-        lastAnalyzed: { type: Date, default: null },
-        summary: { type: String, default: 'No recent analysis available.' },
-        priorityBreakdown: { type: mongoose.Schema.Types.Mixed, default: {} }
-    }
+        lastAnalyzed: Date,
+        summary: String,
+        priorityBreakdown: Object,
+        totalTasks: { type: Number, default: 0 },
+        completedTasks: { type: Number, default: 0 },
+        avgDailyTasks: { type: Number, default: 0 },
+    },
 }, {
-    timestamps: true
+    timestamps: true,
 });
 
 // Mongoose Middleware: Password Hashing
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function (next) {
     if (!this.isModified('password') || !this.password) return next();
 
     const saltRounds = 12;
@@ -69,7 +81,8 @@ userSchema.pre('save', async function(next) {
 });
 
 // Instance Method: Password Comparison
-userSchema.methods.correctPassword = async function(candidatePassword, userPasswordHash) {
+userSchema.methods.correctPassword = async function (candidatePassword, userPasswordHash) {
+
     if (!candidatePassword || !userPasswordHash) {
         throw new CustomError('Password or hash is missing for comparison.', 500);
     }
@@ -78,31 +91,67 @@ userSchema.methods.correctPassword = async function(candidatePassword, userPassw
 
 
 // Instance Method: Generate Password Reset Token
-userSchema.methods.createPasswordResetToken = function() {
+userSchema.methods.createPasswordResetToken = function () {
     const resetToken = crypto.randomBytes(32).toString('hex');
-    
+
     this.passwordResetToken = crypto
         .createHash('sha256')
         .update(resetToken)
         .digest('hex');
 
     this.passwordResetExpires = Date.now() + 10 * 60 * 1000;
-    
+
     return resetToken;
 };
 
 // Instance Method: Generate Email Verification Token
-userSchema.methods.createEmailVerificationToken = function() {
+userSchema.methods.createEmailVerificationToken = function () {
     const verificationToken = crypto.randomBytes(32).toString('hex');
 
     this.verificationToken = crypto
         .createHash('sha256')
         .update(verificationToken)
         .digest('hex');
-    
+
     this.verificationTokenExpires = Date.now() + 24 * 60 * 60 * 1000;
 
     return verificationToken;
+};
+
+// Virtual: Check if account is locked
+userSchema.virtual('isLocked').get(function () {
+    return !!(this.lockUntil && this.lockUntil > Date.now());
+});
+
+// Instance Method: Increment login attempts
+userSchema.methods.incLoginAttempts = async function () {
+    // If lock has expired, restart count
+    if (this.lockUntil && this.lockUntil < Date.now()) {
+        return await this.updateOne({
+            $set: { loginAttempts: 1 },
+            $unset: { lockUntil: 1 }
+        });
+    }
+
+    const updates = { $inc: { loginAttempts: 1 } };
+
+    // Lock account after 5 failed attempts for 15 minutes
+    const MAX_LOGIN_ATTEMPTS = 5;
+    const LOCK_TIME = 15 * 60 * 1000; // 15 minutes
+
+    if (this.loginAttempts + 1 >= MAX_LOGIN_ATTEMPTS && !this.isLocked) {
+        updates.$set = { lockUntil: Date.now() + LOCK_TIME };
+    }
+
+    return await this.updateOne(updates);
+};
+
+// Instance Method: Reset login attempts
+userSchema.methods.resetLoginAttempts = async function () {
+    return await this.updateOne({
+        $set: { loginAttempts: 0 },
+        $unset: { lockUntil: 1 }
+    });
 };
 
 

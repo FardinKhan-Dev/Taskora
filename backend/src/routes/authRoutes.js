@@ -1,5 +1,5 @@
-import { register, login, googleCallback, refreshedTokens, logout, sendVerificationEmail, verifyEmail, forgotPassword, resetPassword } from '../controllers/authController.js';
-import { registerSchema, loginSchema, forgotPasswordSchema, resetPasswordSchema } from '../utils/schemas/authSchemas.js';
+import { register, login, googleCallback, refreshedTokens, logout, sendVerificationEmail, verifyEmail, forgotPassword, resetPassword, changePassword } from '../controllers/authController.js';
+import { registerSchema, loginSchema, forgotPasswordSchema, resetForgotPasswordSchema, changePasswordSchema } from '../utils/schemas/authSchemas.js';
 import {verifyJWT} from '../middleware/authMiddleware.js';
 
 const authRoutes = async (fastify, _,) => {
@@ -37,14 +37,14 @@ const authRoutes = async (fastify, _,) => {
 
     fastify.post('/logout', logout);
 
-    fastify.get('/google', (request, reply) => {
-        fastify.googleOAuth2.generateAuthorizationUri((err, url) => {
-            if (err) {
-                reply.log.error(err, 'OAuth authorization URI generation failed');
-                return reply.redirect(process.env.FRONTEND_URL + '/login?error=oauth_failed');
-            }
-            reply.redirect(url);
-        });
+    fastify.get('/google', async (request, reply) => {
+          try {
+    const url = await fastify.googleOAuth2.generateAuthorizationUri(request, reply);
+    reply.redirect(url);
+  } catch (err) {
+    reply.log.error(err, 'OAuth authorization URI generation failed');
+    reply.redirect(`${process.env.FRONTEND_URL}/login?error=oauth_failed`);
+  }
     });
 
     fastify.get('/google/callback', googleCallback);
@@ -52,7 +52,8 @@ const authRoutes = async (fastify, _,) => {
 
     fastify.post('/forgotPassword', {config: { rateLimit: { max: 3, timeWindow: '1 hour' } }, schema: { body: forgotPasswordSchema } }, forgotPassword);
 
-    fastify.patch('/resetPassword/:token', { schema: { body: resetPasswordSchema } }, resetPassword);
+    fastify.patch('/resetPassword/:token', { schema: { body: resetForgotPasswordSchema } }, resetPassword);
+    fastify.patch('/changePassword',  { preHandler: [verifyJWT], schema: { body: changePasswordSchema } }, changePassword);
 
 };
 

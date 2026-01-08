@@ -19,4 +19,7 @@ async function googleOAuthPlugin(fastify, opts) {
     fastify.log.info('@fastify/oauth2 (Google) Plugin registered.');
 }
 
-export default fp(googleOAuthPlugin)
+export default fp(googleOAuthPlugin, {
+  name: 'google-oauth-plugin',
+  dependencies: ['@fastify/cookie'],
+});

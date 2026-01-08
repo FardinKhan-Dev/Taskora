@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 
-dotenv.config({path: './.env'});
+dotenv.config({ path: './.env' });
 
 
 const databaseConnector = async (server) => {
@@ -13,7 +13,9 @@ const databaseConnector = async (server) => {
     }
 
     try {
-        await mongoose.connect(MONGODB_URI);
+        await mongoose.connect(MONGODB_URI, {
+            serverSelectionTimeoutMS: 10000,
+        });
         server.log.info('MongoDB successfully connected!');
     } catch (error) {
         server.log.error(`MongoDB connection error: ${error.message}`);

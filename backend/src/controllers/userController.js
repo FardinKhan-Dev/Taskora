@@ -2,10 +2,8 @@ import User from '../models/UserModel.js';
 import CustomError from '../utils/customError.js';
 import customResponse from '../utils/customResponse.js';
 import { uploadFile, deleteFile, getPublicIdFromUrl } from '../services/cloudinaryService.js';
-import { getCache, setCache, getUserKey } from '../services/cacheService.js';
+import { getCache, setCache, deleteCache, getUserKey } from '../services/cacheService.js';
 
-
-const DEFAULT_EXPIRATION = 3600;
 
 const getUser = async (request, reply) => {
     const userId = request.user._id.toString();
@@ -13,6 +11,7 @@ const getUser = async (request, reply) => {
 
     
     const cachedUser = await getCache(cacheKey);
+    
     if (cachedUser) {
         return customResponse(
             reply,
@@ -22,13 +21,15 @@ const getUser = async (request, reply) => {
         );
     }
 
-    const user = await User.findById(userId).select('name email role avatar preferences');
+    const user = await User.findById(userId)
+     .select('name email avatar role preferences isVerified createdAt updatedAt');
+    
     
     if (!user) {
         throw CustomError.NotFound('User not found.');
     }
 
-    await setCache(cacheKey, user.toJSON(), DEFAULT_EXPIRATION);
+    await setCache(cacheKey, user.toJSON());
 
     return customResponse(
         reply,
@@ -70,6 +71,7 @@ const updateUser = async (request, reply) => {
     const cacheKey = getUserKey(request.user._id.toString());
     await deleteCache(cacheKey);
 
+
     return customResponse(
         reply,
         200,
@@ -80,6 +82,8 @@ const updateUser = async (request, reply) => {
 
 const uploadAvatar = async (request, reply) => {
     const data = await request.file();
+
+    
     
     if (!data) {
         throw CustomError.BadRequest('No file uploaded.');
@@ -112,6 +116,9 @@ const uploadAvatar = async (request, reply) => {
         { avatar: uploadResult.secure_url },
         { new: true, runValidators: false }
     ).select('name email role avatar preferences');
+
+    const cacheKey = getUserKey(request.user._id.toString());
+    await deleteCache(cacheKey);
     
     return customResponse(
         reply,

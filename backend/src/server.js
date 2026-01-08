@@ -4,16 +4,17 @@ import fastifyCors from '@fastify/cors';
 import fastifyHelmet from '@fastify/helmet';
 import fastifyCookie from '@fastify/cookie';
 import fastifyRateLimit from '@fastify/rate-limit';
+import customResponse from './utils/customResponse.js';
 import CustomError from './utils/customError.js';
 import databaseConnector from './config/db.js';
-import { redisConnector } from './config/redis.js';
+import { redisConnector } from './plugins/redis.plugin.js';
 import socketioPlugin from './plugins/socketio.plugin.js';
-import { sanitizeObject } from './utils/sanitizer.js';
+import { sanitizeObject } from './utils/sanitize.js';
 import { zodSchemaPlugin } from 'fastify-zod-schema';
 import googleOauthPlugin from './plugins/googleOauth.plugin.js';
 import fastifyMultipart from '@fastify/multipart';
 
-dotenv.config({path: './.env'});
+dotenv.config({ path: './.env' });
 
 
 
@@ -27,7 +28,7 @@ const server = Fastify({
                 message: error.message,
             });
         }
-        server.log.error(error); 
+        server.log.error(error);
         return reply.status(500).send({
             status: 'error',
             statusCode: 500,
@@ -35,6 +36,9 @@ const server = Fastify({
         });
     }
 });
+
+// Authentication: Cookie parser for handling JWT Refresh Tokens
+server.register(fastifyCookie);
 
 // Security: Helmet to set security-related HTTP headers
 server.register(fastifyHelmet);
@@ -46,8 +50,6 @@ server.register(fastifyCors, {
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
 });
 
-// Authentication: Cookie parser for handling JWT Refresh Tokens
-server.register(fastifyCookie);
 
 // Performance/Security: Rate Limiting
 server.register(fastifyRateLimit, {
@@ -106,8 +108,15 @@ server.get('/', async (request, reply) => {
 
 // Add customResponse utility to reply object for easy access in routes
 server.decorateReply('customResponse', function (statusCode, message, data = {}) {
-    return reply.customResponse(this, statusCode, message, data);
-}.bind(null, server.reply));
+    return this.status(statusCode)
+        .send({
+            status: 'success',
+            statusCode,
+            message,
+            data
+        });
+});
+
 
 
 
@@ -119,6 +128,7 @@ import taskRoutes from './routes/taskRoutes.js';
 import projectRoutes from './routes/projectRoutes.js';
 import commentRoutes from './routes/commentRoutes.js';
 import analyticsRoutes from './routes/analyticsRoutes.js';
+import teamMemberRoutes from './routes/teamMemberRoutes.js';
 
 
 server.register(authRoutes, { prefix: '/api/v1/auth' });
@@ -126,7 +136,8 @@ server.register(userRoutes, { prefix: '/api/v1/users' });
 server.register(taskRoutes, { prefix: '/api/v1/tasks' });
 server.register(projectRoutes, { prefix: '/api/v1/projects' });
 server.register(commentRoutes, { prefix: '/api/v1/comments' });
-server.register(analyticsRoutes, {prefix: '/api/v1/analytics'})
+server.register(analyticsRoutes, { prefix: '/api/v1/analytics' });
+server.register(teamMemberRoutes, { prefix: '/api/v1/team-members' })
 
 const start = async () => {
     const PORT = process.env.PORT || 3000;

@@ -2,6 +2,7 @@ import { Queue } from 'bullmq';
 import { connection } from '../config/redis.js';
 
 
+
 export const QueueNames = {
     EMAIL: 'emailQueue',
     SCHEDULED: 'scheduledQueue',

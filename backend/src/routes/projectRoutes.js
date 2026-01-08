@@ -13,7 +13,11 @@ import {
     getProjectMembers
 } from '../controllers/memberController.js';
 
-import {verifyJWT} from '../middleware/authMiddleware.js'
+import { verifyJWT } from '../middleware/authMiddleware.js';
+import {
+    requireOwnership,
+    requireProjectOwner
+} from '../middleware/authorizationMiddleware.js';
 import {
     createProjectSchema,
     updateProjectSchema,
@@ -33,13 +37,18 @@ const projectRoutes = (fastify, options, done) => {
     }, createProject);
 
 
-    fastify.get('/:id', getProject);
+    fastify.get('/:id', {
+        preHandler: [requireOwnership('project')]
+    }, getProject);
 
     fastify.patch('/:id', {
+        preHandler: [requireOwnership('project')],
         schema: { body: updateProjectSchema }
     }, updateProject);
 
-    fastify.delete('/:id', deleteProject);
+    fastify.delete('/:id', {
+        preHandler: [requireProjectOwner]
+    }, deleteProject);
 
     fastify.get('/:projectId/members', getProjectMembers);
 

@@ -9,8 +9,6 @@ const userRoutes = (fastify, _, done) => {
 
     fastify.get('/user', getUser);
 
-    // Future routes:/deleteAccount
-
     fastify.patch('/update-user', {
         schema: {
             body: updateProfileSchema

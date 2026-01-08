@@ -7,8 +7,8 @@ export const getTasksForPersonalAnalysis = async (userId) => {
                .select('title description status priority tags createdAt completedAt');
 };
 
-export const getTasksForProjectAnalysis = async (projectId) => {
-    return Task.find({ project: projectId })
+export const getTasksForProjectAnalysis = async (userId, projectId) => {
+    return Task.find({ owner: userId, project: projectId })
                .sort({ createdAt: -1 })
                .select('title status priority assignedTo tags createdAt completedAt');
 };

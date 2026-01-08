@@ -6,13 +6,14 @@ dotenv.config({path: './.env'});
 
 const JWT_ACCESS_SECRET = process.env.JWT_ACCESS_SECRET || 'default-secret-for-dev';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'default-refresh-secret-for-dev';
-const ACCESS_TOKEN_EXPIRES_IN = process.env.ACCESS_TOKEN_EXPIRES_IN || '15m';
+const ACCESS_TOKEN_EXPIRES_IN = process.env.ACCESS_TOKEN_EXPIRES_IN || '30m';
 const REFRESH_TOKEN_EXPIRES_IN = process.env.REFRESH_TOKEN_EXPIRES_IN || '7d';
-const REFRESH_COOKIE_NAME = 'jwtid';
+const REFRESH_COOKIE_NAME = 'jwtrefreshid';
+const ACCESS_COOKIE_NAME = 'jwtaccessid'
 
 
-const signAccessToken = (userId, role) => {
-    return jwt.sign({ id: userId, role }, JWT_ACCESS_SECRET, {
+const signAccessToken = (userId) => {
+    return jwt.sign({ id: userId }, JWT_ACCESS_SECRET, {
         expiresIn: ACCESS_TOKEN_EXPIRES_IN,
     });
 };
@@ -42,5 +43,7 @@ export {
     signRefreshToken,
     verifyToken,
     REFRESH_TOKEN_EXPIRES_IN,
-    REFRESH_COOKIE_NAME
+    REFRESH_COOKIE_NAME,
+    ACCESS_COOKIE_NAME,
+    ACCESS_TOKEN_EXPIRES_IN
 };

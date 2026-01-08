@@ -1,46 +1,46 @@
 import Comment from '../models/CommentModel.js';
-import Task from '../models/TaskModel.js';
+import Project from '../models/ProjectModel.js';
 import ProjectMember from '../models/ProjectMemberModel.js';
+import { getIoInstance } from '../plugins/socketio.plugin.js';
 import CustomError from '../utils/customError.js';
 import customResponse from '../utils/customResponse.js';
-import { getCache, setCache, getTaskCommentsKey } from '../services/cacheService.js';
+import { getCache, setCache, deleteCache, getProjectCommentsKey } from '../services/cacheService.js'; 
 
-const authorizeTaskAccess = async (taskId, userId) => {
-    const task = await Task.findById(taskId);
-    if (!task) {
-        throw CustomError.NotFound('Task not found.');
+
+const authorizeProjectAccess = async (projectId, userId) => {
+    const project = await Project.findById(projectId);
+    if (!project) {
+        throw CustomError.NotFound('Project not found.');
     }
 
-    if (task.project) {
-        const member = await ProjectMember.findOne({ project: task.project, user: userId });
-        if (!member) {
-            throw CustomError.Forbidden('Access denied. You are not a member of the project containing this task.');
-        }
-    } else if (!task.owner.equals(userId)) {
-        throw CustomError.Forbidden('Access denied. You do not own this personal task.');
+
+    const member = await ProjectMember.findOne({ project: projectId, user: userId });
+    if (!member) {
+        throw CustomError.Forbidden('Access denied. You are not a member of this project.');
     }
-    return task;
+    
+    return project;
 };
 
-
-
-const getTaskComments = async (request, reply) => {
-    const { taskId } = request.params;
+const getProjectComments = async (request, reply) => {
+    const { projectId } = request.params; 
     const userId = request.user._id;
-    const cacheKey = getTaskCommentsKey(taskId);
+    const cacheKey = getProjectCommentsKey(projectId); 
 
-    await authorizeTaskAccess(taskId, userId);
+    await authorizeProjectAccess(projectId, userId);
 
     const cachedComments = await getCache(cacheKey);
     if (cachedComments) {
         return customResponse(reply, 200, `${cachedComments.length} comments retrieved from cache.`, { comments: cachedComments });
     }
 
-    const comments = await Comment.find({ task: taskId })
+    const comments = await Comment.find({ project: projectId }) 
         .populate('user', 'name avatar')
         .sort('createdAt');
+        
 
-    await setCache(cacheKey, comments.map(c => c.toJSON()));
+
+    await setCache(cacheKey, comments.map(c => c.toJSON())); 
 
     return customResponse(
         reply,
@@ -52,31 +52,24 @@ const getTaskComments = async (request, reply) => {
 
 
 const createComment = async (request, reply) => {
-    const { taskId } = request.params;
+    const { projectId } = request.params; 
     const userId = request.user._id;
     const { content } = request.body;
 
+    const project = await authorizeProjectAccess(projectId, userId); 
 
-    const task = await authorizeTaskAccess(taskId, userId);
-
-
-    const comment = await Comment.create({
-        task: taskId,
+    const comment = await Comment.create({ 
+        project: projectId,
         user: userId,
         content: content,
     });
 
-
     await comment.populate('user', 'name avatar');
+    await deleteCache(getProjectCommentsKey(projectId)); 
 
-
-    await deleteCache(getTaskCommentsKey(taskId));
-
-    const io = request.server.io;
-    if (task.project) {
-        const projectRoom = `project:${task.project.toString()}`;
-        io.to(projectRoom).emit('newComment', { taskId, comment });
-    }
+    const io = getIoInstance();
+    const projectRoom = `project:${projectId.toString()}`;
+    io.to(projectRoom).emit('comment:created', comment.toObject()); 
 
     return customResponse(
         reply,
@@ -91,7 +84,7 @@ const updateComment = async (request, reply) => {
     const { commentId } = request.params;
     const userId = request.user._id;
     const { content } = request.body;
-
+    const io = getIoInstance();
 
     const comment = await Comment.findById(commentId);
 
@@ -102,23 +95,19 @@ const updateComment = async (request, reply) => {
         throw CustomError.Forbidden('You can only update your own comments.');
     }
 
-
     comment.content = content;
     await comment.save({ runValidators: true });
 
     await comment.populate('user', 'name avatar');
 
-    if (comment) {
-        await deleteCache(getTaskCommentsKey(comment.task.toString()));
+
+    if (comment.project) { 
+        const projectId = comment.project.toString();
+        await deleteCache(getProjectCommentsKey(projectId));
+        
+        const projectRoom = `project:${projectId}`;
+        io.to(projectRoom).emit('comment:updated', comment.toObject());
     }
-
-    const task = await Task.findById(comment.task);
-    if (task && task.project) {
-    const projectRoom = `project:${task.project.toString()}`;
-    io.to(projectRoom).emit('commentUpdated', { taskId: task._id, commentId, comment });
-}
-
-
 
     return customResponse(
         reply,
@@ -139,16 +128,13 @@ const deleteComment = async (request, reply) => {
         throw CustomError.NotFound('Comment not found.');
     }
 
-
+    const projectId = comment.project.toString();
     let isAuthorized = comment.user.equals(userId);
-    const task = await Task.findById(comment.task);
 
     if (!isAuthorized) {
-        if (task && task.project) {
-            const member = await ProjectMember.findOne({ project: task.project, user: userId });
-            if (member && (member.role === 'Owner' || member.role === 'Admin')) {
-                isAuthorized = true;
-            }
+        const member = await ProjectMember.findOne({ project: projectId, user: userId });
+        if (member && (member.role === 'Owner' || member.role === 'Admin')) { 
+            isAuthorized = true;
         }
     }
 
@@ -156,29 +142,28 @@ const deleteComment = async (request, reply) => {
         throw CustomError.Forbidden('You are not authorized to delete this comment.');
     }
 
-    await Comment.findByIdAndDelete(commentId);
+    const deletedComment = await Comment.findByIdAndDelete(commentId);
 
-
-    if (comment) {
-        await deleteCache(getTaskCommentsKey(comment.task.toString()));
+    if (deletedComment) { 
+        await deleteCache(getProjectCommentsKey(projectId));
     }
-
-    if (task && task.project) {
-        const projectRoom = `project:${task.project.toString()}`;
-        io.to(projectRoom).emit('commentDeleted', { taskId: task._id, commentId });
-    }
+    
+    const io = getIoInstance();
+    const projectRoom = `project:${projectId}`;
+    io.to(projectRoom).emit('comment:deleted', { projectId, commentId, userId });
+    
 
     return customResponse(
         reply,
         204,
         'Comment deleted successfully.',
-        null
+        { projectId }
     );
 };
 
 
 export {
-    getTaskComments,
+    getProjectComments,
     createComment,
     updateComment,
     deleteComment,

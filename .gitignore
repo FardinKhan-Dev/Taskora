@@ -128,3 +128,6 @@ dist
 /backend/dist
 /backend/build
 /backend/coverage
+
+# Project analysis (personal notes)
+project_analysis.md

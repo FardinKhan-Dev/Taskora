@@ -1,12 +1,13 @@
 import Task from '../models/TaskModel.js';
 import ProjectMember from '../models/ProjectMemberModel.js';
-import Comment from '../models/CommentModel.js'
+import { getIoInstance } from '../plugins/socketio.plugin.js';
 import CustomError from '../utils/customError.js';
 import customResponse from '../utils/customResponse.js';
 import { scheduleTaskReminder, removeTaskReminder } from '../queues/reminderQueue.js';
 import { getCache, setCache, deleteCache, getTaskKey, getPersonalTasksKey, getProjectTasksListKey } from '../services/cacheService.js';
 import { addJob, QueueNames } from '../queues/queue.js';
 import dayjs from 'dayjs';
+import mongoose from 'mongoose';
 
 const personalTaskFilter = (userId) => ({ owner: userId, project: null });
 
@@ -22,8 +23,7 @@ const checkProjectMembership = async (projectId, userId) => {
     return member;
 };
 
-const getBaseTaskFilter = async (params, userId) => {
-    const projectId = params.projectId;
+const getBaseTaskFilter = async (projectId, userId) => {
 
     if (projectId) {
         await checkProjectMembership(projectId, userId);
@@ -40,7 +40,17 @@ const getAllTasks = async (request, reply) => {
     const parsedLimit = Math.min(parseInt(limit, 10) || DEFAULT_LIMIT, MAX_LIMIT);
     const parsedSkip = (Math.max(parseInt(page, 10) || 1, 1) - 1) * parsedLimit;
 
-    const baseFilter = await getBaseTaskFilter(request.params, userId);
+    const baseFilter = await getBaseTaskFilter(projectId, userId);
+
+    const filter = { ...baseFilter };
+    if (status) filter.status = status;
+    if (priority) filter.priority = priority;
+    if (search) {
+        filter.$or = [
+            { title: { $regex: search, $options: 'i' } },
+            { description: { $regex: search, $options: 'i' } },
+        ];
+    }
 
     let cacheKey = null;
     const isUnfilteredRequest = !status && !priority && !sort && !search;
@@ -55,6 +65,7 @@ const getAllTasks = async (request, reply) => {
         }
 
         const cachedTasks = await getCache(cacheKey);
+
         if (cachedTasks) {
             return customResponse(
                 reply,
@@ -68,16 +79,6 @@ const getAllTasks = async (request, reply) => {
         }
     }
 
-
-    const filter = { ...baseFilter };
-    if (status) filter.status = status;
-    if (priority) filter.priority = priority;
-    if (search) {
-        filter.$or = [
-            { title: { $regex: search, $options: 'i' } },
-            { description: { $regex: search, $options: 'i' } },
-        ];
-    }
 
     const sortOptions = {};
     if (sort === 'dueDate') sortOptions.dueDate = 1;
@@ -93,6 +94,7 @@ const getAllTasks = async (request, reply) => {
 
     if (cacheKey && isFirstPage) {
         await setCache(cacheKey, tasks.map(t => t.toJSON()));
+
     }
 
     return customResponse(
@@ -136,13 +138,10 @@ const getTask = async (request, reply) => {
 
     const cachedTask = await getCache(cacheKey)
 
-    if (cachedTask) {
-        if (cachedTask.project) {
-            await checkProjectMembership(cachedTask.project, userId);
-        } else if (!cachedTask.owner.equals(userId)) {
-            throw CustomError.Forbidden('Access denied. You do not own this personal task.');
-        }
 
+
+    if (cachedTask) {
+        // Authorization already handled by middleware
         return customResponse(reply, 200, 'Task retrieved from cache.', { task: cachedTask });
     }
 
@@ -155,12 +154,8 @@ const getTask = async (request, reply) => {
         throw CustomError.NotFound('Task not found.');
     }
 
-    if (task.project) {
-        await checkProjectMembership(task.project, userId);
-    } else if (!task.owner.equals(userId)) {
-        throw CustomError.Forbidden('Access denied. You do not own this personal task.');
-    }
 
+    // Authorization already handled by middleware
     await setCache(cacheKey, task.toJSON());
 
     return customResponse(
@@ -174,6 +169,7 @@ const getTask = async (request, reply) => {
 
 const createTask = async (request, reply) => {
     const { projectId } = request.params;
+
     const userId = request.user._id;
     const { assignedTo, ...taskData } = request.body;
 
@@ -184,11 +180,14 @@ const createTask = async (request, reply) => {
 
 
     if (projectId) {
-        const member = await checkProjectMembership(projectId, userId);
+        await checkProjectMembership(projectId, userId);
         newTaskData.project = projectId;
 
-        if (assignedTo) {
+
+
+        if (new mongoose.Types.ObjectId(assignedTo)) {
             const assignedMember = await ProjectMember.findOne({ project: projectId, user: assignedTo });
+
             if (!assignedMember) {
                 throw CustomError.BadRequest('Cannot assign task to a user who is not a project member.');
             }
@@ -199,15 +198,16 @@ const createTask = async (request, reply) => {
 
     } else {
         newTaskData.project = null;
-        newTaskData.assignedTo = userId;
+        newTaskData.assignedTo = null;
     }
 
     const task = await Task.create(newTaskData);
+    await task.populate('assignedTo', 'name');
 
     if (task.project) {
-        await deleteCache(getProjectTasksListKey(task.project.toString()));
+        await deleteCache(getProjectTasksListKey(task.project));
     } else {
-        await deleteCache(getPersonalTasksKey(task.owner.toString()));
+        await deleteCache(getPersonalTasksKey(task.owner));
     }
 
     if (task) {
@@ -221,10 +221,10 @@ const createTask = async (request, reply) => {
             });
     }
 
-    const io = request.server.io;
+    const io = getIoInstance();
     if (task.project) {
         const projectRoom = `project:${task.project.toString()}`;
-        io.to(projectRoom).emit('newTask', { task });
+        io.to(projectRoom).emit('newTask', task.toObject());
     }
 
     return customResponse(
@@ -239,47 +239,48 @@ const createTask = async (request, reply) => {
 const updateTask = async (request, reply) => {
     const { id: taskId } = request.params;
     const userId = request.user._id;
-    const update = request.body;
+    const { assignedTo, ...update } = request.body;
 
-    const task = await Task.findById(taskId);
-    if (!task) {
-        throw CustomError.NotFound('Task not found.');
-    }
+    // Task already fetched and authorized by middleware
+    const task = request.task;
 
-    if (task.project) {
-        const member = await checkProjectMembership(task.project, userId);
-        if (member.role !== 'Owner' && member.role !== 'Admin' && task.assignedTo !== userId) {
-            throw CustomError.Forbidden('Access denied. Only project owners, admins and assigie can update tasks.');
-        }
+    const updatedData = {
+        ...update,
+    };
 
-        if (update.assignedTo) {
-            const newAssignee = await ProjectMember.findOne({ project: task.project, user: update.assignedTo });
+    // Validate assignee is a project member if assigning in project task
+    if (task.project && assignedTo) {
+
+        if (new mongoose.Types.ObjectId(assignedTo)) {
+            const newAssignee = await ProjectMember.findOne({ project: task.project, user: assignedTo });
             if (!newAssignee) {
                 throw CustomError.BadRequest('Cannot assign task to a non-member.');
             }
+            updatedData.assignedTo = assignedTo;
         }
 
-    } else if (!task.owner.equals(userId)) {
-        throw CustomError.Forbidden('Access denied. You do not own this personal task.');
     }
-
 
     const updatedTask = await Task.findByIdAndUpdate(
         taskId,
-        update,
+        updatedData,
         { new: true, runValidators: true }
     );
 
+    const taskCacheKey = getTaskKey(taskId);
+    await deleteCache(taskCacheKey);
+
     if (updatedTask.project) {
-        await deleteCache(getProjectTasksListKey(updatedTask.project.toString()));
+        await deleteCache(getProjectTasksListKey(updatedTask.project));
     } else {
-        await deleteCache(getPersonalTasksKey(updatedTask.owner.toString()));
+        await deleteCache(getPersonalTasksKey(updatedTask.owner));
     }
 
-    const io = request.server.io;
+
+    const io = getIoInstance();
     if (updatedTask.project) {
         const projectRoom = `project:${updatedTask.project.toString()}`;
-        io.to(projectRoom).emit('taskUpdated', { taskId: updatedTask._id, updatedTask });
+        io.to(projectRoom).emit('taskUpdated', updatedTask.toObject());
     }
 
 
@@ -298,35 +299,22 @@ const deleteTask = async (request, reply) => {
     const userId = request.user._id;
 
 
-    const task = await Task.findById(taskId);
-    if (!task) {
-        throw CustomError.NotFound('Task not found or already deleted.');
-    }
-
-    if (task.project) {
-        const member = await checkProjectMembership(task.project, userId);
-        if (member.role !== 'Owner' && member.role !== 'Admin') {
-            throw CustomError.Forbidden('Access denied. Only project owners and admins can delete tasks.');
-        }
-    } else if (!task.owner.equals(userId)) {
-        throw CustomError.Forbidden('Access denied. You do not own this personal task.');
-    }
-
-    await Comment.deleteMany({ task: taskId });
+    // Task already fetched and authorized by middleware
+    const task = request.task;
 
     const deletedTask = await Task.findByIdAndDelete(taskId);
 
 
     if (deletedTask.project) {
-        await deleteCache(getProjectTasksListKey(deletedTask.project.toString()));
+        await deleteCache(getProjectTasksListKey(deletedTask.project));
     } else {
-        await deleteCache(getPersonalTasksKey(deletedTask.owner.toString()));
+        await deleteCache(getPersonalTasksKey(deletedTask.owner));
     }
 
-    const io = request.server.io;
+    const io = getIoInstance();
     if (task.project) {
         const projectRoom = `project:${task.project.toString()}`;
-        io.to(projectRoom).emit('taskDeleted', { taskId });
+        io.to(projectRoom).emit('taskDeleted', task.toObject());
     }
 
 
@@ -364,16 +352,8 @@ const setTaskReminder = async (request, reply) => {
         throw CustomError.BadRequest('Invalid reminder offset provided.');
     }
 
-    const task = await Task.findById(taskId);
-    if (!task) {
-        throw CustomError.NotFound('Task not found.');
-    }
-
-    if (task.project) {
-        await checkProjectMembership(task.project, userId);
-    } else if (!task.owner.equals(userId)) {
-        throw CustomError.Forbidden('Access denied to set reminder for this task.');
-    }
+    // Authorization already handled by middleware
+    const task = request.task;
 
 
 
@@ -404,16 +384,8 @@ const cancelTaskReminder = async (request, reply) => {
     const { id: taskId } = request.params;
     const userId = request.user._id;
 
-    const task = await Task.findById(taskId);
-    if (!task) {
-        throw CustomError.NotFound('Task not found.');
-    }
-
-    if (task.project) {
-        await checkProjectMembership(task.project, userId);
-    } else if (!task.owner.equals(userId)) {
-        throw CustomError.Forbidden('Access denied to cancel reminder for this task.');
-    }
+    // Authorization already handled by middleware
+    const task = request.task;
 
     if (!task.reminderAt) {
         return customResponse(

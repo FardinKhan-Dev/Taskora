@@ -1,31 +1,40 @@
 import User from '../models/UserModel.js';
 import CustomError from '../utils/customError.js';
 import customResponse from '../utils/customResponse.js';
-import { signAccessToken, signRefreshToken, REFRESH_TOKEN_EXPIRES_IN, REFRESH_COOKIE_NAME } from '../services/jwtService.js';
+import { getUserKey, deleteCache } from '../services/cacheService.js';
+import { signAccessToken, signRefreshToken, verifyToken, REFRESH_TOKEN_EXPIRES_IN, REFRESH_COOKIE_NAME, ACCESS_COOKIE_NAME, ACCESS_TOKEN_EXPIRES_IN } from '../services/jwtService.js';
 import { addJob, QueueNames } from '../queues/queue.js';
 import crypto from 'crypto';
 import dotenv from 'dotenv'
 
-dotenv.config({path: './.env'})
+dotenv.config({ path: './.env' })
 
-
-
-const createSendTokens = (reply, user) => {
-    const accessToken = signAccessToken(user._id.toString(), user.role);
+const createSendTokens = (reply, user, remember) => {
+    const accessToken = signAccessToken(user._id.toString());
     const refreshToken = signRefreshToken(user._id.toString());
 
-    const sevenDaysInMilliseconds = parseInt(REFRESH_TOKEN_EXPIRES_IN) * 24 * 60 * 60 * 1000;
-
-    const cookieOptions = {
-        expires: new Date(Date.now() + sevenDaysInMilliseconds),
+    const accessCookieOptions = {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        path: '/',
+        secure: process.env.NODE_ENV === 'production' ? true : false,
+        sameSite: 'strict',
     };
 
-    reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, cookieOptions);
+    const refreshCookieOptions = {
+        httpOnly: true,
+        path: '/',
+        secure: process.env.NODE_ENV === 'production' ? true : false,
+        sameSite: 'strict',
+    };
 
-    return { accessToken };
+    if (remember) {
+        accessCookieOptions.expires = new Date(Date.now() + parseInt(ACCESS_TOKEN_EXPIRES_IN) * 60 * 1000);
+        refreshCookieOptions.expires = new Date(Date.now() + parseInt(REFRESH_TOKEN_EXPIRES_IN) * 24 * 60 * 60 * 1000);
+    }
+
+    reply.setCookie(ACCESS_COOKIE_NAME, accessToken, accessCookieOptions);
+    reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions);
+
 };
 
 
@@ -43,7 +52,8 @@ const register = async (request, reply) => {
         password,
     });
 
-    const { accessToken } = createSendTokens(reply, newUser);
+
+    createSendTokens(reply, newUser, false);
 
     return customResponse(
         reply,
@@ -55,22 +65,27 @@ const register = async (request, reply) => {
                 name: newUser.name,
                 email: newUser.email,
                 role: newUser.role,
+                isVerified: newUser.isVerified
             },
-            accessToken,
         }
     );
 };
 
-// Email Verification
+
 const sendVerificationEmail = async (request, reply) => {
     const user = request.user;
+
+    if (!user) {
+        return reply.code(401).send({ message: 'Authentication required or failed.' });
+    }
+
     if (user.isVerified) return customResponse(reply, 200, 'User is already verified.', { user });
 
     const verificationToken = user.createEmailVerificationToken();
     await user.save({ validateBeforeSave: false });
 
 
-    const verificationUrl = `${request.protocol}://${request.hostname}/api/v1/auth/verifyEmail/${verificationToken}`;
+    const verificationUrl = `${request.protocol}://${request.hostname}:5173/verifyEmail/${verificationToken}`;
 
     await addJob(
         QueueNames.EMAIL,
@@ -111,17 +126,30 @@ const verifyEmail = async (request, reply) => {
             payload: { name: user.name },
         });
 
+    const cacheKey = getUserKey(user._id.toString());
+    await deleteCache(cacheKey);
+
     return customResponse(reply, 200, 'Email successfully verified. You can now log in.', {});
 };
 
 
 
 const login = async (request, reply) => {
-    const { email, password } = request.body;
+    const { email, password, remember } = request.body;
 
-    const user = await User.findOne({ email }).select('+password');
+    const user = await User.findOne({ email }).select('+password +loginAttempts +lockUntil');
+
+    // Check if account locked
+    if (user && user.isLocked) {
+        const remainingTime = Math.ceil((user.lockUntil - Date.now()) / 1000 / 60);
+        throw new CustomError(`Account locked due to too many failed login attempts. Try again in ${remainingTime} minutes.`, 423);
+    }
 
     if (!user || !user.password || !(await user.correctPassword(password, user.password))) {
+        // Increment login attempts only if user exists
+        if (user) {
+            await user.incLoginAttempts();
+        }
         throw CustomError.Unauthorized('Invalid email or password.');
     }
 
@@ -129,7 +157,12 @@ const login = async (request, reply) => {
         throw new CustomError('Please verify your email to log in.', 403);
     }
 
-    const { accessToken } = createSendTokens(reply, user);
+    // Reset login attempts on successful login
+    if (user.loginAttempts > 0 || user.lockUntil) {
+        await user.resetLoginAttempts();
+    }
+
+    createSendTokens(reply, user, remember);
 
     return customResponse(
         reply,
@@ -141,8 +174,10 @@ const login = async (request, reply) => {
                 name: user.name,
                 email: user.email,
                 role: user.role,
+                avatar: user.avatar,
+                isVerified: user.isVerified
             },
-            accessToken,
+            remember
         }
     );
 };
@@ -177,9 +212,9 @@ const googleCallback = async (request, reply) => {
         await user.save();
     }
 
-    const tokens = createSendTokens(reply, user);
+    createSendTokens(reply, user, true);
 
-    reply.redirect(process.env.FRONTEND_URL + '/dashboard');
+    return reply.redirect(`${process.env.FRONTEND_URL}/dashboard`);
 };
 
 const refreshedTokens = async (request, reply) => {
@@ -202,7 +237,7 @@ const refreshedTokens = async (request, reply) => {
         throw CustomError.Unauthorized('User associated with this token no longer exists.');
     }
 
-    const { accessToken } = createSendTokens(reply, user);
+    createSendTokens(reply, user, true);
 
     return customResponse(
         reply,
@@ -215,14 +250,14 @@ const refreshedTokens = async (request, reply) => {
                 email: user.email,
                 role: user.role,
             },
-            accessToken,
+            remember: true
         }
     );
 };
 
 
 const logout = async (_, reply) => {
-    reply.clearCookie(REFRESH_COOKIE_NAME, {
+    reply.clearCookie(ACCESS_COOKIE_NAME, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
@@ -241,10 +276,10 @@ const forgotPassword = async (request, reply) => {
     const user = await User.findOne({ email });
 
     if (user) {
-        const resetToken = user.createPasswordResetToken();
+        const resetToken = user.createPasswordResetToken()
         await user.save({ validateBeforeSave: false });
 
-        const resetUrl = `${request.protocol}://${request.hostname}/api/v1/auth/resetPassword/${resetToken}`;
+        const resetUrl = `${request.protocol}://${request.hostname}:5173/resetPassword/${resetToken}`;
 
         await addJob(
             QueueNames.EMAIL,
@@ -284,9 +319,54 @@ const resetPassword = async (request, reply) => {
 
     await user.save();
 
-    const { accessToken } = createSendTokens(reply, user);
+    const cacheKey = getUserKey(user._id.toString());
+    await deleteCache(cacheKey);
 
-    return customResponse(reply, 200, 'Password successfully reset. You are now logged in.', { accessToken });
+    return customResponse(reply, 200, 'Password successfully reset. You are now logged in.');
+};
+
+
+const changePassword = async (request, reply) => {
+    const userId = request.user._id;
+    const { currentPassword, newPassword, confirmPassword } = request.body;
+
+
+
+    if (!(currentPassword || newPassword || confirmPassword)) {
+        throw CustomError.BadRequest('All fields are required.');
+    }
+
+    if (newPassword !== confirmPassword) {
+        throw CustomError.BadRequest('New password and confirm password do not match.');
+    }
+
+    if (newPassword.length < 8) {
+        throw CustomError.BadRequest('New password must be at least 8 characters long.');
+    }
+
+
+    const user = await User.findById(userId).select('+password');
+    if (!user) throw CustomError.Unauthorized('User not found.');
+
+    if (!user.password || !(await user.correctPassword(currentPassword, user.password))) {
+        throw CustomError.BadRequest('Current password is incorrect.');
+    }
+
+
+    user.password = newPassword;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    const cacheKey = getUserKey(user._id.toString());
+    await deleteCache(cacheKey);
+
+    return customResponse(
+        reply,
+        200,
+        'Password changed successfully.',
+        { user: { id: user._id, name: user.name, email: user.email } }
+    );
 };
 
 
@@ -299,5 +379,6 @@ export {
     sendVerificationEmail,
     verifyEmail,
     forgotPassword,
-    resetPassword
+    resetPassword,
+    changePassword
 };

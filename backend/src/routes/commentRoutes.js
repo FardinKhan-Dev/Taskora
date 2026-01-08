@@ -1,5 +1,5 @@
 import { 
-    getTaskComments,
+    getProjectComments,
     createComment,
     updateComment,
     deleteComment,
@@ -14,9 +14,9 @@ const commentRoutes = (fastify, options, done) => {
 
     
 
-    fastify.get('/:taskId/comments', getTaskComments);
+    fastify.get('/:projectId/comments', getProjectComments);
 
-    fastify.post('/:taskId/comments', {
+    fastify.post('/:projectId/comment', {
         schema: { body: createCommentSchema }
     }, createComment);
 

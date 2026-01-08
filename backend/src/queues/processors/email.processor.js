@@ -1,6 +1,6 @@
 import pkg from 'bullmq';
 const { RetryError } = pkg;
-import { sendEmail } from '../../services/emailService.js';
+import { sendEmail } from '../emailQueue.js';
 
 export const emailProcessor = async (job) => {
     const { name, data, attemptsMade } = job;
@@ -58,7 +58,7 @@ export const emailProcessor = async (job) => {
                 await sendEmail({
                     to: recipient,
                     subject: data.subject,
-                    template: 'ResetPasswordEmail.hbs',
+                    template: 'passwordResetEmail.hbs',
                     context: {
                         userName: data.payload.name,
                         resetUrl: data.payload.resetUrl,

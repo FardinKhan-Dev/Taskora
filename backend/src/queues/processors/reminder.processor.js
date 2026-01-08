@@ -1,4 +1,4 @@
-import { addJob, QueueNames } from '../queue.utility.js'; 
+import { addJob, QueueNames } from '../queue.js'; 
 
 export const reminderProcessor = async (job) => {
     const { name, data } = job;

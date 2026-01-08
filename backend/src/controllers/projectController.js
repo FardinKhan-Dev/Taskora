@@ -1,8 +1,11 @@
+import mongoose from 'mongoose';
 import Project from '../models/ProjectModel.js';
+import Task from '../models/TaskModel.js'
 import ProjectMember from '../models/ProjectMemberModel.js';
 import CustomError from '../utils/customError.js';
 import customResponse from '../utils/customResponse.js';
-import { getCache, setCache, getProjectKey, getProjectTasksKey, getUserProjectsKey } from '../services/cacheService.js';
+import { getIoInstance } from '../plugins/socketio.plugin.js';
+import { getCache, setCache, getProjectKey, deleteCache, getProjectTasksKey, getUserProjectsKey } from '../services/cacheService.js';
 
 const checkProjectAdmin = async (projectId, userId) => {
     const member = await ProjectMember.findOne({ project: projectId, user: userId });
@@ -25,19 +28,40 @@ const getAllProjects = async (request, reply) => {
     const memberships = await ProjectMember.find({ user: userId })
         .populate({
             path: 'project',
-            select: 'title description createdAt'
+            select: 'name description createdAt'
         })
         .select('role project status');
 
-
-    const projects = memberships
+    const projectsWithRole = memberships
         .filter(m => m.project)
         .map(m => ({
             ...m.project.toJSON(),
-            userRole: m.role
+            userRole: m.role,
+            _id: m.project._id.toString()
         }));
 
-    
+    const projectIds = projectsWithRole.map(p => p._id);
+
+
+    const memberCounts = await ProjectMember.aggregate([
+        { $match: { project: { $in: projectIds.map(id => new mongoose.Types.ObjectId(id)) } } },
+        {
+            $group: {
+                _id: "$project",
+                count: { $sum: 1 }
+            }
+        }
+    ]);
+
+    const projects = projectsWithRole.map(project => {
+        const countData = memberCounts.find(mc => mc._id.toString() === project._id);
+        return {
+            ...project,
+            membersCount: countData ? countData.count : 1
+        };
+    });
+
+
     await setCache(cacheKey, projects);
 
     return customResponse(reply, 200, `${projects.length} projects retrieved.`, { projects });
@@ -51,9 +75,8 @@ const getProject = async (request, reply) => {
 
     const cachedData = await getCache(cacheKey);
     if (cachedData) {
-        const member = await ProjectMember.findOne({ project: projectId, user: userId });
-        if (!member) throw CustomError.Forbidden('You are not a member of this project.');
-
+        // Authorization already handled by middleware, get member role for response
+        const member = request.projectMember || await ProjectMember.findOne({ project: projectId, user: userId });
         return customResponse(reply, 200, 'Project retrieved from cache.', {
             project: { ...cachedData, userRole: member.role }
         });
@@ -64,9 +87,15 @@ const getProject = async (request, reply) => {
         throw CustomError.NotFound('Project not found.');
     }
 
+    // Authorization already handled by middleware
+    const member = request.projectMember || await ProjectMember.findOne({ project: projectId, user: userId });
+
     const projectData = { ...project.toJSON(), userRole: member.role };
 
     await setCache(cacheKey, project.toJSON());
+
+    console.log(projectData);
+
 
     return customResponse(
         reply,
@@ -95,7 +124,7 @@ const createProject = async (request, reply) => {
         role: 'Owner',
     });
 
-    await deleteCache(getUserProjectsKey(request.user._id));
+    await deleteCache(getUserProjectsKey(userId));
 
     return customResponse(
         reply,
@@ -107,56 +136,56 @@ const createProject = async (request, reply) => {
 
 
 const updateProject = async (request, reply) => {
-    const projectId = request.params.id;
-    const userId = request.user._id;
+    // Project already fetched and authorized by middleware
+    const project = request.project;
 
-    await checkProjectAdmin(projectId, userId);
-
-    const project = await Project.findByIdAndUpdate(
-        projectId,
+    const updatedProject = await Project.findByIdAndUpdate(
+        project._id,
         request.body,
         { new: true, runValidators: true }
     );
 
-    if (!project) {
+    if (!updatedProject) {
         throw CustomError.NotFound('Project not found.');
     }
 
-    await deleteCache(getProjectKey(projectId));
+    await deleteCache(getProjectKey(project._id));
+    await deleteCache(getUserProjectsKey(request.user._id));
 
-    const io = request.server.io;
-    const projectRoom = `project:${projectId}`;
-    io.to(projectRoom).emit('projectUpdated', { projectId, project });
+    const io = getIoInstance();
+    const projectRoom = `project:${project._id}`;
+    io.to(projectRoom).emit('projectUpdated', project.toObject());
 
     return customResponse(
         reply,
         200,
         'Project updated successfully.',
-        { project }
+        { project: updatedProject }
     );
 };
 
 
 const deleteProject = async (request, reply) => {
-    const projectId = request.params.id;
+    // Project and ownership already verified by middleware
+    const project = request.project;
+    const projectId = project._id;
     const userId = request.user._id;
-
-
-    const member = await ProjectMember.findOne({ project: projectId, user: userId });
-    if (!member || member.role !== 'Owner') {
-        throw CustomError.Forbidden('Access denied. Only the project owner can delete the project.');
-    }
 
     await ProjectMember.deleteMany({ project: projectId });
     await Task.deleteMany({ project: projectId });
-    const project = await Project.findByIdAndDelete(projectId);
+    const deletedProject = await Project.findByIdAndDelete(projectId);
 
-    if (!project) {
+    if (!deletedProject) {
         throw CustomError.NotFound('Project not found or already deleted.');
     }
 
     await deleteCache(getProjectKey(projectId));
     await deleteCache(getProjectTasksKey(projectId));
+    await deleteCache(getUserProjectsKey(userId));
+
+    const io = getIoInstance();
+    const projectRoom = `project:${projectId}`;
+    io.to(projectRoom).emit('projectDeleted', deletedProject.toObject());
 
     return customResponse(
         reply,

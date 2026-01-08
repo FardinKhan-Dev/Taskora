@@ -1,4 +1,4 @@
-import { getIoInstance } from '../../plugins/socket.plugin.js';
+import { getIoInstance } from '../../plugins/socketio.plugin.js';
 
 export const notificationProcessor = async (job) => {
     const { data } = job;
