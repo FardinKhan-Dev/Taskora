@@ -139,6 +139,15 @@ server.register(commentRoutes, { prefix: '/api/v1/comments' });
 server.register(analyticsRoutes, { prefix: '/api/v1/analytics' });
 server.register(teamMemberRoutes, { prefix: '/api/v1/team-members' })
 
+// Health check endpoint for deployment platforms
+server.get('/health', async (request, reply) => {
+    return {
+        status: 'ok',
+        timestamp: new Date().toISOString(),
+        uptime: process.uptime()
+    };
+});
+
 const start = async () => {
     const PORT = process.env.PORT || 3000;
     try {
