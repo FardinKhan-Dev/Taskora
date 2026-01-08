@@ -3,30 +3,30 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 // --- Static Imports (Pages that aren't heavy or used immediately) ---
 import LandingPage from '../Pages/LandingPage';
-import LoginPage from '../pages/LoginPage';
-import RegisterPage from '../pages/RegisterPage';
+import LoginPage from '../Pages/LoginPage';
+import RegisterPage from '../Pages/RegisterPage';
 import NotFoundPage from '../Pages/NotFoundPage';
 import ProtectedRoute from './ProtectedRoutes';
 
 // --- Lazy Imports (Ensuring all complex pages are dynamically loaded) ---
-const LazyDashboardPage = React.lazy(() => import('../pages/DashboardPage'));
-const LazyTasksPage = React.lazy(() => import('../pages/TasksPage'));
-const LazyProjectsPage = React.lazy(() => import('../pages/ProjectsPage'));
-const LazyAnalyticsPage = React.lazy(() => import('../pages/AnalyticsPage'));
-const LazyProjectAnalyticsPage = React.lazy(() => import('../pages/ProjectAnalyticsPage'));
-const LazyProjectDetailsPage = React.lazy(() => import('../pages/ProjectDetailsPage'));
-const LazyTeamPage = React.lazy(() => import('../pages/TeamPage'));
-const LazyMessagePage = React.lazy(() => import('../pages/MessagePage'))
+const LazyDashboardPage = React.lazy(() => import('../Pages/DashboardPage'));
+const LazyTasksPage = React.lazy(() => import('../Pages/TasksPage'));
+const LazyProjectsPage = React.lazy(() => import('../Pages/ProjectsPage'));
+const LazyAnalyticsPage = React.lazy(() => import('../Pages/AnalyticsPage'));
+const LazyProjectAnalyticsPage = React.lazy(() => import('../Pages/ProjectAnalyticsPage'));
+const LazyProjectDetailsPage = React.lazy(() => import('../Pages/ProjectDetailsPage'));
+const LazyTeamPage = React.lazy(() => import('../Pages/TeamPage'));
+const LazyMessagePage = React.lazy(() => import('../Pages/MessagePage'))
 
 
 // We renamed the general profile page to SettingsPage for clarity
-const LazyProfilePage = React.lazy(() => import('../pages/ProfilePage'));
+const LazyProfilePage = React.lazy(() => import('../Pages/ProfilePage'));
 
 
 // Authentication/Security Pages
-const LazyForgotPasswordPage = React.lazy(() => import('../pages/ForgotPasswordPage'));
-const LazyResetPasswordPage = React.lazy(() => import('../pages/ResetPasswordPage'));
-const LazyVerifyEmailPage = React.lazy(() => import('../pages/VerifyEmailPage'));
+const LazyForgotPasswordPage = React.lazy(() => import('../Pages/ForgotPasswordPage'));
+const LazyResetPasswordPage = React.lazy(() => import('../Pages/ResetPasswordPage'));
+const LazyVerifyEmailPage = React.lazy(() => import('../Pages/VerifyEmailPage'));
 
 
 const AppRouter = () => {
