@@ -30,6 +30,8 @@
 - **Priority System** - Intelligent task prioritization with color-coded indicators
 - **Progress Tracking** - Visual progress bars and completion analytics
 - **Due Date Management** - Never miss a deadline with smart reminders
+- **Calendar View** - Visual task scheduling with drag-and-drop support
+- **Email Notifications** - Automated alerts for task updates and deadlines
 
 ### 🤖 AI Integration
 - **Task Summaries** - AI-generated task insights using Google Gemini
@@ -140,7 +142,8 @@ Try the app with these test accounts:
 🔑 Password: Demo123!
 ```
 
-> **Note:** Demo data resets every 24 hours. Feel free to explore all features!
+> 
+> **Tip:** Feel free to register your own account to explore all features!
 
 ---
 
@@ -180,14 +183,27 @@ Create `.env` files in the backend directory:
 NODE_ENV=development
 PORT=3000
 
+# Frontend URL for CORS
+CORS_ORIGIN=http://localhost:5173
+FRONTEND_URL=http://localhost:5173
+
 # Database
 MONGODB_URI=mongodb://localhost:27017/taskmanager
 REDIS_HOST=localhost
 REDIS_PORT=6379
+REDIS_URL=your-redis-url-from-upstash
 
 # JWT
-JWT_SECRET=your-super-secret-jwt-key
-JWT_EXPIRES_IN=7d
+JWT_ACCESS_SECRET=your-super-secret-jwt-key
+JWT_REFRESH_SECRET=your-super-secret-jwt-key
+ACCESS_TOKEN_EXPIRES_IN=30m
+REFRESH_TOKEN_EXPIRES_IN=7d
+
+# Google OAuth Settings
+GOOGLE_CLIENT_ID=your-google-client-id
+GOOGLE_CLIENT_SECRET=your-google-client-secret
+GOOGLE_CALLBACK_URL=http://localhost:3000/api/v1/auth/google/callback
+
 
 # Google Gemini AI
 GEMINI_API_KEY=your-gemini-api-key
@@ -197,8 +213,15 @@ CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
 
-# Frontend URL (for CORS)
-FRONTEND_URL=http://localhost:5173
+# Email Settings
+EMAIL_HOST=smtp.example.com
+EMAIL_PORT=587
+EMAIL_USER=your-email@example.com
+EMAIL_PASS=your-email-password
+EMAIL_FROM=TaskFlow <your-email@example.com>
+
+# frontend .env
+VITE_API_URL=http://localhost:3000
 ```
 
 4. **Start Development Servers**
@@ -320,10 +343,16 @@ task-management-app/
 
 ## 🛣️ Roadmap
 
+### ✅ Completed Features
+- [x] Calendar view for task scheduling
+- [x] Email notifications (verification, password reset, welcome emails)
+- [x] AI-powered analytics
+- [x] Real-time collaboration
+- [x] Dark mode
+- [x] Role-based access control
+
 ### Planned Features
-- [ ] Calendar view for task scheduling
 - [ ] Kanban board interface
-- [ ] Email notifications
 - [ ] File attachments
 - [ ] Task templates
 - [ ] Advanced filtering and search
@@ -388,13 +417,13 @@ I'm a passionate full-stack developer specializing in MERN stack applications wi
 ## 📸 More Screenshots
 
 ### Landing Page
-![Landing Page](./public/assets/landing.png)
+![Landing Page](./frontend/public/LandingPage.png)
 
 ### Dark Mode
-![Dark Mode](./public/assets/dark-mode.png)
+![Dark Mode](./frontend/public/dashboard-previewDark.png)
 
 ### Mobile View
-![Mobile View](./public/assets/mobile.png)
+![Mobile View](./frontend/public/MobileView.png)
 
 ---
 
