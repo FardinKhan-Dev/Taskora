@@ -2,7 +2,7 @@
 
 > A modern, full-stack task management platform with AI-driven analytics and real-time collaboration
 
-![TaskFlow Banner](./public/TaskFlow-banner.png)
+![TaskFlow Banner](./frontend/public/TaskFlow-banner.png)
 
 [![Live Demo](https://img.shields.io/badge/demo-live-success?style=for-the-badge)](https://your-deployed-app.com)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-connect-0077B5?style=for-the-badge&logo=linkedin)](https://linkedin.com/in/fardin-khan-dev)
@@ -13,13 +13,13 @@
 ## 📸 Screenshots
 
 ### Dashboard Overview
-![Dashboard](./public/dashboard-preview.png)
+![Dashboard](./frontend/public/dashboard-preview.png)
 
 ### AI-Powered Analytics
-![Analytics](./public/analytics-preview.png)
+![Analytics](./frontend/public/analytics-preview.png)
 
 ### Project Collaboration
-![Projects](./public/project-preview.png)
+![Projects](./frontend/public/project-preview.png)
 
 ---
 
