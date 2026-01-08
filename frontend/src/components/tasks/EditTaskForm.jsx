@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { useUpdateTaskMutation } from '../../features/tasks/tasksApi';
-import { updateTaskSchema } from '../../../../backend/src/utils/schemas/taskSchema';
+import { updateTaskSchema } from '../../utils/schemas/taskSchema';
 import { useGetProjectMembersQuery } from '../../features/projects/projectsApi';
 
 const itemVariants = {

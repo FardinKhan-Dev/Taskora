@@ -19,7 +19,7 @@ import {
     commentsApi,
 } from "../../features/comments/commentsApi";
 import useSocketEvents from "../../hooks/useSocketEvents";
-import { createCommentSchema } from "../../../../backend/src/utils/schemas/commentSchema";
+import { createCommentSchema } from "../../utils/schemas/commentSchema";
 import { Button, Textarea } from "../ui/reusableComponents/index";
 import { useAuth } from "../../hooks/useAuth";
 

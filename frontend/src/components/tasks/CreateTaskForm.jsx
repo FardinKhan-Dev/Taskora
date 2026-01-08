@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { Input, Button, Textarea } from '../../components/ui/reusableComponents/index';
 import { useCreateTaskMutation } from '../../features/tasks/tasksApi';
 import { useGetProjectMembersQuery } from '../../features/projects/projectsApi';
-import { createTaskSchema } from '../../../../backend/src/utils/schemas/taskSchema';
+import { createTaskSchema } from '../../utils/schemas/taskSchema';
 
 const itemVariants = {
     hidden: { opacity: 0, y: 10 },

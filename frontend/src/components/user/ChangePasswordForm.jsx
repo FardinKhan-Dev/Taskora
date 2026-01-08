@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useChangePasswordMutation } from '../../features/auth/authApi';
 import toast from 'react-hot-toast';
 import { Button } from '../ui/reusableComponents/index';
-import { changePasswordSchema } from '../../../../backend/src/utils/schemas/authSchemas.js';
+import { changePasswordSchema } from '../../utils/schemas/authSchemas.js';
 
 const ChangePasswordForm = ({ onClose }) => {
     const [showCurrent, setShowCurrent] = useState(false);

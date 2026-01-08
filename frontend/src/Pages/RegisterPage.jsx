@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthCard, Input, PasswordField, Button } from '../components/ui/reusableComponents/index.js';
 import { useRegisterMutation } from '../features/auth/authApi'; 
 import { useAuth } from '../hooks/useAuth';
-import { registerSchema } from '../../../backend/src/utils/schemas/authSchemas.js'
+import { registerSchema } from '../utils/schemas/authSchemas.js'
 import { EmailVerificationStatus } from '../components/user/EmailVerificationStatus';
 
 const RegisterPage = () => {

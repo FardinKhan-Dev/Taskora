@@ -5,7 +5,7 @@ import { Lock, Info } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthCard, PasswordField, Button } from '../components/ui/reusableComponents/index.js';
 import { useResetPasswordMutation } from '../features/auth/authApi';
-import { resetForgotPasswordSchema } from '../../../backend/src/utils/schemas/authSchemas.js';
+import { resetForgotPasswordSchema } from '../utils/schemas/authSchemas.js';
 import { useAuth } from '../hooks/useAuth';
 
 

@@ -6,7 +6,7 @@ import { useForm } from 'react-hook-form';
 import { FcGoogle } from 'react-icons/fc';
 import { AuthCard, Input, PasswordField, Button, SocialButton } from '../components/ui/reusableComponents/index.js';
 import { useLoginMutation } from '../features/auth/authApi';
-import { loginSchema } from '../../../backend/src/utils/schemas/authSchemas.js';
+import { loginSchema } from '../utils/schemas/authSchemas.js';
 import { useAuth } from '../hooks/useAuth';
 
 const LoginPage = () => {

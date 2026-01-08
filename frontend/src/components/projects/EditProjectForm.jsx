@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { motion } from 'framer-motion';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Zap, X } from 'lucide-react';
-import { updateProjectSchema } from '../../../../backend/src/utils/schemas/projectSchema';
+import { updateProjectSchema } from '../../utils/schemas/projectSchema';
 import { useUpdateProjectMutation } from '../../features/projects/projectsApi';
 
 const itemVariants = {

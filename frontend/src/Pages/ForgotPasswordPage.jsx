@@ -4,7 +4,7 @@ import { useForm } from 'react-hook-form';
 import { Mail, Info, ArrowLeft } from 'lucide-react';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AuthCard, Input, Button } from '../components/ui/reusableComponents/index.js';
-import { forgotPasswordSchema } from '../../../backend/src/utils/schemas/authSchemas.js';
+import { forgotPasswordSchema } from '../utils/schemas/authSchemas.js';
 import { useForgotPasswordMutation } from '../features/auth/authApi';
 
 

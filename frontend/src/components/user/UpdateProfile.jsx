@@ -4,7 +4,7 @@ import toast from 'react-hot-toast';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useUpdateUserProfileMutation } from '../../features/user/userApi';
-import { updateProfileSchema } from '../../../../backend/src/utils/schemas/userSchema';
+import { updateProfileSchema } from '../../utils/schemas/userSchema';
 import { Button, Input, Card } from '../ui/reusableComponents/index';
 
 

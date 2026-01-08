@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { zodResolver } from '@hookform/resolvers/zod';
 import toast from 'react-hot-toast';
 import { useCreateProjectMutation } from '../../features/projects/projectsApi';
-import { createProjectSchema } from '../../../../backend/src/utils/schemas/projectSchema';
+import { createProjectSchema } from '../../utils/schemas/projectSchema';
 
 const itemVariants = {
     hidden: { opacity: 0, y: 10 },
