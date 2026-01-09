@@ -4,7 +4,7 @@
 
 ![TaskFlow Banner](./frontend/public/TaskFlow-banner.png)
 
-[![Live Demo](https://img.shields.io/badge/demo-live-success?style=for-the-badge)](https://your-deployed-app.com)
+[![Live Demo](https://img.shields.io/badge/demo-live-success?style=for-the-badge)](https://taskflow-rc2i4cgrc-fardin-khans-projects-4341b842.vercel.app/)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-connect-0077B5?style=for-the-badge&logo=linkedin)](https://linkedin.com/in/fardin-khan-dev)
 [![GitHub](https://img.shields.io/badge/GitHub-Follow-181717?style=for-the-badge&logo=github)](https://github.com/FardinKhan-Dev)
 
@@ -130,9 +130,7 @@
 
 ## 🚀 Live Demo
 
-**🔗 [View Live Application](https://your-deployed-app.com)**
-
-> 🚧 **Coming Soon** - Currently deploying to production. Live URL will be updated shortly!
+**🔗 [View Live Application](https://taskflow-rc2i4cgrc-fardin-khans-projects-4341b842.vercel.app/)**
 
 ### Demo Credentials
 Try the app with these test accounts:
@@ -417,13 +415,13 @@ I'm a passionate full-stack developer specializing in MERN stack applications wi
 ## 📸 More Screenshots
 
 ### Landing Page
-![Landing Page](./frontend/public/LandingPage.png)
+![Landing Page](./frontend/public/landingpage.png)
 
 ### Dark Mode
 ![Dark Mode](./frontend/public/dashboard-previewDark.png)
 
 ### Mobile View
-![Mobile View](./frontend/public/MobileView.png)
+![Mobile View](./frontend/public/mobileview.png)
 
 ---
 
