@@ -41,7 +41,7 @@ const LoginPage = () => {
     };
 
     const handleSocialLogin = (provider) => {
-        window.location.href = `http://localhost:3000/api/v1/auth/${provider.toLowerCase()}`;
+        window.location.href = `${import.meta.env.VITE_API_URL}/api/v1/auth/${provider.toLowerCase()}`;
         console.log(`${provider} login initiated. Redirecting...`);
     };
 
@@ -112,7 +112,7 @@ const LoginPage = () => {
 
             <div className="flex flex-col gap-3">
                 <SocialButton
-                    icon={ <FcGoogle className='w-5 h-5' />}
+                    icon={<FcGoogle className='w-5 h-5' />}
                     onClick={() => handleSocialLogin('Google')}
                 >
                     Continue with Google
