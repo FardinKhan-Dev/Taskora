@@ -4,7 +4,7 @@
 
 ![TaskFlow Banner](./frontend/public/TaskFlow-banner.png)
 
-[![Live Demo](https://img.shields.io/badge/demo-live-success?style=for-the-badge)](https://taskflow-rc2i4cgrc-fardin-khans-projects-4341b842.vercel.app/)
+[![Live Demo](https://img.shields.io/badge/demo-live-success?style=for-the-badge)](https://taskflow-zeta-taupe.vercel.app/)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-connect-0077B5?style=for-the-badge&logo=linkedin)](https://linkedin.com/in/fardin-khan-dev)
 [![GitHub](https://img.shields.io/badge/GitHub-Follow-181717?style=for-the-badge&logo=github)](https://github.com/FardinKhan-Dev)
 
@@ -130,7 +130,7 @@
 
 ## 🚀 Live Demo
 
-**🔗 [View Live Application](https://taskflow-rc2i4cgrc-fardin-khans-projects-4341b842.vercel.app/)**
+**🔗 [View Live Application](https://taskflow-zeta-taupe.vercel.app/)**
 
 ### Demo Credentials
 >  Feel free to register your own account to explore all features!
