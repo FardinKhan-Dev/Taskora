@@ -133,16 +133,7 @@
 **🔗 [View Live Application](https://taskflow-rc2i4cgrc-fardin-khans-projects-4341b842.vercel.app/)**
 
 ### Demo Credentials
-Try the app with these test accounts:
-
-```
-📧 Email: demo@taskflow.com
-🔑 Password: Demo123!
-```
-
-> 
-> **Tip:** Feel free to register your own account to explore all features!
-
+>  Feel free to register your own account to explore all features!
 ---
 
 ## 💻 Local Development Setup
