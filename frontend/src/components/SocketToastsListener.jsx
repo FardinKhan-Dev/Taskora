@@ -128,20 +128,23 @@ export default function SocketToastsListener() {
 
     console.log('✅ SocketToastsListener mounted - waiting for socket connection');
 
-    // Register ALL listeners when socket connects (not before!)
-    const cleanupConnect = on("connect", () => {
-      console.log('🔌 Socket connected - Registering Toast listeners NOW');
+    // Small delay to ensure socket is initialized
+    const timer = setTimeout(() => {
+      // Register ALL listeners when socket connects
+      const cleanupConnect = on("connect", () => {
+        console.log('🔌 Socket connected - Registering Toast listeners NOW');
 
-      // These will be registered AFTER connection
-      on("projectInvitation", handleProjectInvitation);
-      on("memberRemoved", handleMemberRemoved);
-      on("memberJoined", handleMemberJoined);
-      on("memberLeft", handleMemberLeft);
-      on("memberRoleChanged", handleRoleChanged);
-    });
+        // These will be registered AFTER connection
+        on("projectInvitation", handleProjectInvitation);
+        on("memberRemoved", handleMemberRemoved);
+        on("memberJoined", handleMemberJoined);
+        on("memberLeft", handleMemberLeft);
+        on("memberRoleChanged", handleRoleChanged);
+      });
+    }, 100); // 100ms delay
 
     return () => {
-      cleanupConnect();
+      clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]); // Only re-run if 'on' function changes
