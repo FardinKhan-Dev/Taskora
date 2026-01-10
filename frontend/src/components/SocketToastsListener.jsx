@@ -122,29 +122,28 @@ export default function SocketToastsListener() {
     [currentUserId]
   );
 
-  // ✅ 8. Register all socket listeners ONLY when socket connects
+  // ✅ 8. Register all socket listeners when socket is ready
   useEffect(() => {
     if (!on) return;
 
-    console.log('✅ SocketToastsListener mounted - waiting for socket connection');
+    console.log('✅ SocketToastsListener mounted');
 
-    // Small delay to ensure socket is initialized
-    const timer = setTimeout(() => {
-      // Register ALL listeners when socket connects
-      const cleanupConnect = on("connect", () => {
-        console.log('🔌 Socket connected - Registering Toast listeners NOW');
+    // Function to register all listeners
+    const registerListeners = () => {
+      console.log('🔌 Registering Toast listeners NOW');
 
-        // These will be registered AFTER connection
-        on("projectInvitation", handleProjectInvitation);
-        on("memberRemoved", handleMemberRemoved);
-        on("memberJoined", handleMemberJoined);
-        on("memberLeft", handleMemberLeft);
-        on("memberRoleChanged", handleRoleChanged);
-      });
-    }, 100); // 100ms delay
+      on("projectInvitation", handleProjectInvitation);
+      on("memberRemoved", handleMemberRemoved);
+      on("memberJoined", handleMemberJoined);
+      on("memberLeft", handleMemberLeft);
+      on("memberRoleChanged", handleRoleChanged);
+    };
+
+    // Register on connect event (will fire when socket connects/reconnects)
+    const cleanupConnect = on("connect", registerListeners);
 
     return () => {
-      clearTimeout(timer);
+      cleanupConnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [on]); // Only re-run if 'on' function changes

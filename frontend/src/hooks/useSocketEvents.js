@@ -61,7 +61,10 @@ const useSocketEvents = () => {
 
   const isConnected = socketRef.current?.connected || false;
 
-  return { socket: socketRef, on, emit, isConnected };
+  // Function to get socket reference (for checking readiness)
+  const getSocket = useCallback(() => socketRef.current, []);
+
+  return { socket: socketRef, on, emit, isConnected, getSocket };
 };
 
 export default useSocketEvents;
