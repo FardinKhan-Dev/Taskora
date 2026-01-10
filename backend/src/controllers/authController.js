@@ -17,14 +17,14 @@ const createSendTokens = (reply, user, remember) => {
         httpOnly: true,
         path: '/',
         secure: process.env.NODE_ENV === 'production' ? true : false,
-        sameSite: 'strict',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     };
 
     const refreshCookieOptions = {
         httpOnly: true,
         path: '/',
         secure: process.env.NODE_ENV === 'production' ? true : false,
-        sameSite: 'strict',
+        sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
     };
 
     if (remember) {
