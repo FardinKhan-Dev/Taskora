@@ -122,33 +122,29 @@ export default function SocketToastsListener() {
     [currentUserId]
   );
 
-  // ✅ 8. Register all socket listeners once on mount
+  // ✅ 8. Register all socket listeners ONLY when socket connects
   useEffect(() => {
     if (!on) return;
 
-    console.log('✅ Setting up Socket Toast listeners (GLOBAL)');
+    console.log('✅ SocketToastsListener mounted - waiting for socket connection');
 
-    // Register listeners on connect
+    // Register ALL listeners when socket connects (not before!)
     const cleanupConnect = on("connect", () => {
-      console.log('🔌 Socket connected - Toast listeners ready');
-    });
+      console.log('🔌 Socket connected - Registering Toast listeners NOW');
 
-    const cleanupInvitation = on("projectInvitation", handleProjectInvitation);
-    const cleanupRemoved = on("memberRemoved", handleMemberRemoved);
-    const cleanupJoined = on("memberJoined", handleMemberJoined);
-    const cleanupLeft = on("memberLeft", handleMemberLeft);
-    const cleanupRole = on("memberRoleChanged", handleRoleChanged);
+      // These will be registered AFTER connection
+      on("projectInvitation", handleProjectInvitation);
+      on("memberRemoved", handleMemberRemoved);
+      on("memberJoined", handleMemberJoined);
+      on("memberLeft", handleMemberLeft);
+      on("memberRoleChanged", handleRoleChanged);
+    });
 
     return () => {
       cleanupConnect();
-      cleanupInvitation();
-      cleanupRemoved();
-      cleanupJoined();
-      cleanupLeft();
-      cleanupRole();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on]); // Only re-register if 'on' function changes
+  }, [on]); // Only re-run if 'on' function changes
 
   return null;
 }
