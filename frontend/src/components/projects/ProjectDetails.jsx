@@ -21,7 +21,7 @@ const ProjectDetails = ({ projectId }) => {
   const [isEditProjectModalOpen, setIsEditProjectModalOpen] = useState(false)
 
   const projectData = project?.data?.project;
-  const { on, emit } = useSocketEvents();
+  const { on, emit, isConnected } = useSocketEvents();
   const dispatch = useDispatch();
   const { markSynced, clearSynced, shouldRefetch } = useSocketSync('getTasks');
 
@@ -30,8 +30,7 @@ const ProjectDetails = ({ projectId }) => {
   const currentUserId = user.id;
 
   const handleUpdateProject = useCallback((updatedProject) => {
-    console.log(updatedProject);
-    
+
 
     if (updatedProject._id !== projectId.toString()) return;
 
@@ -40,40 +39,39 @@ const ProjectDetails = ({ projectId }) => {
     markSynced();
 
     dispatch(projectsApi.util.updateQueryData('getProject', projectId, (draft) => {
-      console.log(current(draft));
-      
+
       if (draft.data.project._id === updatedProject._id) {
         draft.data.project = { ...draft.data.project, ...updatedProject };
       }
     }));
     toast.success(`The Project has been updated.`);
-  }, [projectId, dispatch, markSynced]);
+  }, [projectId, dispatch, markSynced, currentUserId]);
 
 
   useEffect(() => {
-    if (!projectId) return;
+    if (!projectId || !on || !emit) return;
 
-    const joinWhenReady = () => {
+    const joinAndListen = () => {
       console.log(`Socket connected — joining Project ID: ${projectId}`);
       emit('joinProjects', [projectId]);
+      on('projectUpdated', handleUpdateProject);
     };
 
-    const offConnect = on('connect', joinWhenReady);
+    if (isConnected) {
+      joinAndListen();
+    }
 
-
-    joinWhenReady();
-
-    const cleanup = [
-      on('projectUpdated', handleUpdateProject)
-    ];
+    const cleanupConnect = on('connect', () => {
+      console.log('🔄 Socket connected/reconnected - ProjectDetails joining');
+      joinAndListen();
+    });
 
     return () => {
       console.log(`Socket: Leaving Project ID: ${projectId}`);
-      cleanup.forEach(off => off && off());
-      offConnect?.();
+      cleanupConnect();
       emit('leaveProject', projectId);
     };
-  }, [projectId, on, handleUpdateProject]);
+  }, [projectId, on, emit, isConnected, handleUpdateProject]);
 
 
   useEffect(() => {

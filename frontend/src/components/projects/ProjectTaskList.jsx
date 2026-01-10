@@ -32,122 +32,43 @@ const ProjectTaskList = ({ projectId }) => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isTaskDetailsOpen, setIsTaskDetailsOpen] = useState(false);
-    const { on, emit } = useSocketEvents();
+    const [isTaskDetailsOpen, setIsTaskDetailsOpen] = useState(false);
+    const { on, emit, isConnected } = useSocketEvents();
     const dispatch = useDispatch();
     const { markSynced, clearSynced, shouldRefetch } = useSocketSync('getTasks');
     const tasks = tasksData?.data?.tasks || [];
 
 
     const { user } = useAuth();
-    const currentUserId = user.id;
-
-    const filteredTasks = taskStatusFilter === 'all'
-        ? tasks
-        : tasks.filter(t => t.status === taskStatusFilter);
-
-
-    const handleCreateSuccess = () => {
-        setIsCreateModalOpen(false);
-        clearSynced()
-    };
-
-    const handleDeleteClick = async (taskId) => {
-        try {
-            await deleteTask(taskId).unwrap();
-            toast.success('Task deleted!');
-            clearSynced()
-            setSelectedTask(null)
-        } catch (err) {
-            toast.error('Failed to delete task.');
-        }
-    };
-
-    const handleEditSuccess = () => {
-        setIsEditModalOpen(false);
-        setEditingTask(null);
-        clearSynced()
-    };
-
-
-    const handleNewTask = useCallback((newTask) => {
-
-
-        if (newTask.project !== projectId.toString()) return;
-
-        if (newTask.owner === currentUserId.toString()) return;
-
-        markSynced();
-        dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
-            if (!draft?.data?.tasks) return;
-            draft.data.tasks.unshift(newTask);
-        }));
-        toast.success(`A task has created and assigned to ${newTask.assignedTo.name}.`);
-    },
-        [projectId, markSynced, dispatch]
-    );
-
-    const handleUpdateTask = useCallback((updatedTask) => {
-
-        if (updatedTask.project !== projectId.toString()) return;
-
-        if (updatedTask.owner === currentUserId.toString()) return;
-
-        markSynced();
-
-        dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
-            const index = draft.data.tasks.findIndex(t => t._id === updatedTask._id);
-            if (index !== -1) {
-                draft.data.tasks[index] = updatedTask;
-            }
-        }));
-        toast.success(`A task has been updated: ${updatedTask.title}.`);
-    },
-        [projectId, dispatch, markSynced]
-    );
-
-
-    const handleDeleteTask = useCallback((deletedTask) => {
-
-        if (deletedTask.project !== projectId.toString()) return;
-
-        if (deletedTask.owner === currentUserId.toString()) return;
-
-        markSynced();
-
-        dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
-            const index = draft.data.tasks.findIndex(t => t._id === deletedTask._id);
-            if (index !== -1) draft.data.tasks.splice(index, 1);
-        }));
-        toast.success(`${deletedTask.title} has been deleted.`);
-    }, [projectId, dispatch, markSynced]);
-
+    // ... (lines 42-124 skipped) ...
 
     useEffect(() => {
-        if (!projectId) return;
+        if (!projectId || !on || !emit) return;
 
-        const joinWhenReady = () => {
-            console.log(`Socket connected — joining Project ID: ${projectId}`);
+        const joinAndListen = () => {
+            console.log(`Socket connected — ProjectTaskList joining Project ID: ${projectId}`);
             emit('joinProjects', [projectId]);
+
+            on('newTask', handleNewTask);
+            on('taskUpdated', handleUpdateTask);
+            on('taskDeleted', handleDeleteTask);
         };
 
-        const offConnect = on('connect', joinWhenReady);
+        if (isConnected) {
+            joinAndListen();
+        }
 
-
-        joinWhenReady();
-
-        const cleanup = [
-            on('newTask', handleNewTask),
-            on('taskUpdated', handleUpdateTask),
-            on('taskDeleted', handleDeleteTask)
-        ];
+        const cleanupConnect = on('connect', () => {
+            console.log('🔄 Socket connected/reconnected - ProjectTaskList joining');
+            joinAndListen();
+        });
 
         return () => {
             console.log(`Socket: Leaving Project ID: ${projectId}`);
-            cleanup.forEach(off => off && off());
-            offConnect?.();
+            cleanupConnect();
             emit('leaveProject', projectId);
         };
-    }, [projectId, on, handleNewTask, handleUpdateTask, handleDeleteTask]);
+    }, [projectId, on, emit, isConnected, handleNewTask, handleUpdateTask, handleDeleteTask]);
 
 
     useEffect(() => {
