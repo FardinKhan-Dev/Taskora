@@ -127,7 +127,7 @@ export default function SocketToastsListener() {
     [currentUserId]
   );
 
-  // ✅ 8. Register all socket listeners when socket is ready
+  // ✅ 8. Register all socket listeners
   useEffect(() => {
     if (!on) return;
 
@@ -144,14 +144,23 @@ export default function SocketToastsListener() {
       on("memberRoleChanged", handleRoleChanged);
     };
 
-    // Register on connect event (will fire when socket connects/reconnects)
-    const cleanupConnect = on("connect", registerListeners);
+    // 1. If already connected, register immediately!
+    if (isConnected) {
+      console.log('⚡ Socket already connected - Registering immediately');
+      registerListeners();
+    }
+
+    // 2. Also listen for future connect events (reconnections)
+    const cleanupConnect = on("connect", () => {
+      console.log('🔄 Socket connected/reconnected - Registering listeners');
+      registerListeners();
+    });
 
     return () => {
       cleanupConnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on]); // Only re-run if 'on' function changes
+  }, [on, isConnected]); // added isConnected
 
   return null;
 }
