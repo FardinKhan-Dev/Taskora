@@ -59,6 +59,7 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
     ------------------------*/
     const handleNewComment = useCallback(
         (newComment) => {
+            console.log('🔔 RECEIVED COMMENT EVENT:', newComment);
             if (newComment.project !== projectId?.toString()) return;
             if (newComment.user._id === currentUserId?.toString()) return;
 

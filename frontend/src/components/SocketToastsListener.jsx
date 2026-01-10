@@ -80,6 +80,8 @@ export default function SocketToastsListener() {
   // ✅ 5. Handle member joined
   const handleMemberJoined = useCallback(
     ({ projectId, member, addedBy }) => {
+
+       console.log('🔔 RECEIVED MEMBER JOINED:', { projectId, member, addedBy });
       if (!isConnected || !member?.user) return;
 
       if (addedBy === currentUserId) {
