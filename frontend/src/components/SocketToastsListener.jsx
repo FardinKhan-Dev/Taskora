@@ -40,40 +40,40 @@ export default function SocketToastsListener() {
 
   // ✅ 3. Handle user added to project
   const handleProjectInvitation = useCallback(({ project, member }) => {
-      if (!member?.user) return;
+    if (!member?.user) return;
 
-      dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
-        if (!draft?.data?.projects) return;
+    dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
+      if (!draft?.data?.projects) return;
 
-        if (!draft.data.projects.some((p) => p._id === project._id)) {
-          draft.data.projects.push(project);
+      if (!draft.data.projects.some((p) => p._id === project._id)) {
+        draft.data.projects.push(project);
 
-        }
-      }));
-      toast.success(
-        member.project.name
-          ? `🎉 You were added to "${member.project.name}"`
-          : `🎉 You were added to a new project!`
-      );
-    },
+      }
+    }));
+    toast.success(
+      member.project.name
+        ? `🎉 You were added to "${member.project.name}"`
+        : `🎉 You were added to a new project!`
+    );
+  },
     []
   );
 
   // ✅ 4. Handle user removed from project
   const handleMemberRemoved = useCallback(({ project, member }) => {
 
-      if (!member?.user) return;
-      dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
-        if (!draft?.data?.projects) return; 
-        const index = draft.data.projects.findIndex(p => p._id === project._id);
-        if (index !== -1) draft.data.projects.splice(index, 1);
-      }));
-      toast.error(
-        member.project.name
-          ? `❌ You were removed from "${member.project.name}"`
-          : `❌ You were removed from a project`
-      );
-    },
+    if (!member?.user) return;
+    dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
+      if (!draft?.data?.projects) return;
+      const index = draft.data.projects.findIndex(p => p._id === project._id);
+      if (index !== -1) draft.data.projects.splice(index, 1);
+    }));
+    toast.error(
+      member.project.name
+        ? `❌ You were removed from "${member.project.name}"`
+        : `❌ You were removed from a project`
+    );
+  },
     []
   );
 
@@ -81,8 +81,8 @@ export default function SocketToastsListener() {
   const handleMemberJoined = useCallback(
     ({ projectId, member, addedBy }) => {
 
-       console.log('🔔 RECEIVED MEMBER JOINED:', { projectId, member, addedBy });
-      if (!isConnected || !member?.user) return;
+      console.log('🔔 RECEIVED MEMBER JOINED:', { projectId, member, addedBy });
+      if (!member?.user) return;
 
       if (addedBy === currentUserId) {
         return;
@@ -95,7 +95,7 @@ export default function SocketToastsListener() {
 
   // ✅ 6. Handle member left
   const handleMemberLeft = useCallback(({ projectId, userId, removedBy, member }) => {
-    if (!isConnected) return;
+    if (!member) return;
 
     if (removedBy === currentUserId) {
       return;
