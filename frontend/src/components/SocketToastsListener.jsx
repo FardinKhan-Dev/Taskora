@@ -37,8 +37,13 @@ export default function SocketToastsListener() {
   }, [emit, on, projectIds.join(",")]);
 
   // ✅ 3. Handle user added to project
-  const handleProjectInvitation = useCallback(({ project, member }) => {
-    if (!member?.user) return;
+  const handleProjectInvitation = useCallback((payload) => {
+    console.log('🔔 RECEIVED PROJECT INVITATION:', payload); // DEBUG
+    const { project, member } = payload;
+    if (!member?.user) {
+      console.warn('❌ Invalid invitation payload:', payload);
+      return;
+    }
 
     dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
       if (!draft?.data?.projects) return;

@@ -102,7 +102,10 @@ const addMember = async (request, reply) => {
     const io = getIoInstance();
     const projectRoom = `project:${projectId}`;
     io.to(projectRoom).emit('memberJoined', { projectId, member, addedBy: requestorId });
-    io.to(member.user._id.toString()).emit('projectInvitation', { member, project: member.project });
+
+    const targetRoom = member.user._id.toString();
+    console.log(`🚀 Emitting 'projectInvitation' to user room: ${targetRoom}`); // DEBUG
+    io.to(targetRoom).emit('projectInvitation', { member, project: member.project });
 
     return customResponse(
         reply,
@@ -205,7 +208,11 @@ const removeMember = async (request, reply) => {
     const projectRoom = `project:${projectId}`;
 
     io.to(projectRoom).emit('memberLeft', { projectId, member, removedBy: requestorId });
-    io.to(member.user._id.toString()).emit('memberRemoved', { member, project: member.project });
+
+    // Also emit to the specific user's room
+    const targetRoom = member.user._id.toString();
+    console.log(`🚀 Emitting 'memberRemoved' to user room: ${targetRoom}`);
+    io.to(targetRoom).emit('memberRemoved', { member, project: member.project });
 
     return customResponse(
         reply,
