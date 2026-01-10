@@ -46,6 +46,7 @@ const useSocketEvents = () => {
       console.warn(`Tried to register ${eventName} before socket ready.`);
       return () => { };
     }
+    console.log(`✅ Registering listener for: ${eventName}`); // DEBUG
     socketRef.current.on(eventName, callback);
     return () => socketRef.current?.off(eventName, callback);
   }, []);
