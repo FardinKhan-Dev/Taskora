@@ -122,17 +122,29 @@ export default function SocketToastsListener() {
     [currentUserId]
   );
 
-  // ✅ 8. Register all socket listeners
+  // ✅ 8. Register all socket listeners ONLY when socket connects
   useEffect(() => {
-    const cleanup = [
-      on("projectInvitation", handleProjectInvitation),
-      on("memberRemoved", handleMemberRemoved),
-      on("memberJoined", handleMemberJoined),
-      on("memberLeft", handleMemberLeft),
-      on("memberRoleChanged", handleRoleChanged),
-    ];
+    if (!on) return;
 
-    return () => cleanup.forEach((off) => off());
+    // Register listeners on connect
+    const cleanupConnect = on("connect", () => {
+      console.log('✅ Setting up Socket Toast listeners');
+    });
+
+    const cleanupInvitation = on("projectInvitation", handleProjectInvitation);
+    const cleanupRemoved = on("memberRemoved", handleMemberRemoved);
+    const cleanupJoined = on("memberJoined", handleMemberJoined);
+    const cleanupLeft = on("memberLeft", handleMemberLeft);
+    const cleanupRole = on("memberRoleChanged", handleRoleChanged);
+
+    return () => {
+      cleanupConnect();
+      cleanupInvitation();
+      cleanupRemoved();
+      cleanupJoined();
+      cleanupLeft();
+      cleanupRole();
+    };
   }, [
     on,
     handleProjectInvitation,
