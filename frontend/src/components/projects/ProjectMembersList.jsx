@@ -30,7 +30,7 @@ const ProjectMembersList = ({ projectId }) => {
         gm => !activeMembers.some(pm => pm.user._id === gm._id)
     );
 
-    const { on, emit } = useSocketEvents();
+    const { on, emit, isConnected } = useSocketEvents();
     const dispatch = useDispatch();
     const { markSynced, clearSynced, shouldRefetch } = useSocketSync('getProjectMembers');
 
@@ -166,28 +166,32 @@ const ProjectMembersList = ({ projectId }) => {
 
 
     useEffect(() => {
-        if (!projectId) return;
+        if (!projectId || !on || !emit) return;
 
-        const joinWhenReady = () => {
-            console.log(`Socket connected — joining Project ID: ${projectId}`);
+        const joinAndListen = () => {
+            console.log(`Socket connected — ProjectMembersList joining Project ID: ${projectId}`);
             emit('joinProjects', [projectId]);
-        };
-        const offConnect = on('connect', joinWhenReady);
-        joinWhenReady();
 
-        const cleanup = [
-            on('memberJoined', handleMemberJoined),
-            on('memberLeft', handleMemberLeft),
-            on('memberRoleChanged', handleMemberRoleChanged)
-        ];
+            on('memberJoined', handleMemberJoined);
+            on('memberLeft', handleMemberLeft);
+            on('memberRoleChanged', handleMemberRoleChanged);
+        };
+
+        if (isConnected) {
+            joinAndListen();
+        }
+
+        const cleanupConnect = on('connect', () => {
+            console.log('🔄 Socket connected/reconnected - ProjectMembersList joining');
+            joinAndListen();
+        });
 
         return () => {
             console.log(`Socket: Leaving Project ID: ${projectId}`);
-            cleanup.forEach(c => c());
-            offConnect();
+            cleanupConnect();
             emit('leaveProject', projectId);
         }
-    }, [projectId, on, handleMemberJoined, handleMemberLeft, handleMemberRoleChanged]);
+    }, [projectId, on, emit, isConnected, handleMemberJoined, handleMemberLeft, handleMemberRoleChanged]);
 
     useEffect(() => {
         if (shouldRefetch()) {
