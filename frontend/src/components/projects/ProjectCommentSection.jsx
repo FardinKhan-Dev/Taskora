@@ -37,7 +37,7 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
 
     const currentUserId = user?.id;
 
-    const { on, emit } = useSocketEvents();
+    const { on, emit, isConnected } = useSocketEvents();
     const dispatch = useDispatch();
 
     const { register, handleSubmit, reset, setValue, watch } = useForm({
@@ -96,28 +96,30 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
     );
 
     useEffect(() => {
-        if (!projectId) return;
+        if (!projectId || !on || !emit) return;
 
-        // Function to join the room
-        const joinRoom = () => {
+        const joinAndListen = () => {
             console.log(`🔌 Joining room for project: ${projectId}`);
             emit("joinProjects", [projectId]);
+            on("comment:created", handleNewComment);
+            on("comment:deleted", handleDeleteComment);
         };
 
-        // Join on connect/reconnect
-        const cleanupConnect = on("connect", joinRoom);
+        if (isConnected) {
+            joinAndListen();
+        }
 
-        // Register event listeners
-        const cleanupComment = on("comment:created", handleNewComment);
-        const cleanupDelete = on("comment:deleted", handleDeleteComment);
+        const cleanupConnect = on("connect", () => {
+            console.log('🔄 Socket connected/reconnected - ProjectCommentSection joining');
+            joinAndListen();
+        });
 
         return () => {
+            console.log(`Socket: Leaving Project ID: ${projectId}`);
             cleanupConnect();
-            cleanupComment();
-            cleanupDelete();
             emit("leaveProject", projectId);
         };
-    }, [projectId, on, emit, handleNewComment, handleDeleteComment]);
+    }, [projectId, on, emit, isConnected, handleNewComment, handleDeleteComment]);
 
     /* -----------------------
         COMMENT CRUD

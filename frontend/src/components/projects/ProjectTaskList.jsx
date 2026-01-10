@@ -32,7 +32,6 @@ const ProjectTaskList = ({ projectId }) => {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isTaskDetailsOpen, setIsTaskDetailsOpen] = useState(false);
-    const [isTaskDetailsOpen, setIsTaskDetailsOpen] = useState(false);
     const { on, emit, isConnected } = useSocketEvents();
     const dispatch = useDispatch();
     const { markSynced, clearSynced, shouldRefetch } = useSocketSync('getTasks');
