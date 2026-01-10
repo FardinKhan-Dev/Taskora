@@ -58,7 +58,9 @@ const useSocketEvents = () => {
     }
   }, []);
 
-  return { socket: socketRef, on, emit };
+  const isConnected = socketRef.current?.connected || false;
+
+  return { socket: socketRef, on, emit, isConnected };
 };
 
 export default useSocketEvents;
