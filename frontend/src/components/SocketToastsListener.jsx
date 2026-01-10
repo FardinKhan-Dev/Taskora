@@ -23,13 +23,11 @@ export default function SocketToastsListener() {
     if (!projectIds.length || !emit) return;
 
     const joinAll = () => {
+      console.log(`🔌 SocketToastsListener joining ${projectIds.length} project rooms`);
       emit("joinProjects", projectIds);
     };
 
-    // Join immediately
-    joinAll();
-
-    // Rejoin on reconnect (after refresh, network blip, etc.)
+    // Join on connect/reconnect
     const offReconnect = on("connect", () => {
       console.log("🔄 Socket reconnected — rejoining all projects...");
       joinAll();
