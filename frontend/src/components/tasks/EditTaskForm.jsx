@@ -15,7 +15,9 @@ const itemVariants = {
 
 const EditTaskForm = ({ task, onClose, isProjectTask = false, projectId = null }) => {
     const [updateTask, { isLoading, isError, error }] = useUpdateTaskMutation();
-    const { data: projectMembers, isLoading: isLoadingProjectMember } = useGetProjectMembersQuery(projectId)
+    const { data: projectMembers, isLoading: isLoadingProjectMember } = useGetProjectMembersQuery(projectId, {
+        skip: !projectId, // Skip the query if projectId is null
+    });
     const [selectedMemberId, setSelectedMemberId] = useState()
 
     const availableMembers = projectMembers?.data?.members || [];

@@ -24,7 +24,9 @@ import { Button, Textarea } from "../ui/reusableComponents/index";
 import { useAuth } from "../../hooks/useAuth";
 
 const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
-    const { data, isLoading, isError } = useGetProjectCommentsQuery(projectId);
+    const { data, isLoading, isError } = useGetProjectCommentsQuery(projectId, {
+        skip: !projectId, // Skip if no projectId
+    });
     const [createComment, { isLoading: isCreating }] = useCreateCommentMutation();
     const [deleteComment] = useDeleteCommentMutation();
     const comments = data?.data?.comments || [];
@@ -147,10 +149,10 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
 
         setShouldAlignBottom(!isOverflowing);
 
-        
-            requestAnimationFrame(() => {
-                el.scrollTop = el.scrollHeight;
-            });
+
+        requestAnimationFrame(() => {
+            el.scrollTop = el.scrollHeight;
+        });
     }, [sortedComments]);
 
     return (
