@@ -97,13 +97,24 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
 
     useEffect(() => {
         if (!projectId) return;
-        emit("joinProjects", [projectId]);
-        const cleanups = [
-            on("comment:created", handleNewComment),
-            on("comment:deleted", handleDeleteComment),
-        ];
+
+        // Function to join the room
+        const joinRoom = () => {
+            console.log(`🔌 Joining room for project: ${projectId}`);
+            emit("joinProjects", [projectId]);
+        };
+
+        // Join on connect/reconnect
+        const cleanupConnect = on("connect", joinRoom);
+
+        // Register event listeners
+        const cleanupComment = on("comment:created", handleNewComment);
+        const cleanupDelete = on("comment:deleted", handleDeleteComment);
+
         return () => {
-            cleanups.forEach((c) => c());
+            cleanupConnect();
+            cleanupComment();
+            cleanupDelete();
             emit("leaveProject", projectId);
         };
     }, [projectId, on, emit, handleNewComment, handleDeleteComment]);
