@@ -93,6 +93,8 @@ const ProjectTaskList = ({ projectId }) => {
     const handleUpdateTask = useCallback((updatedTask) => {
         if (updatedTask.project !== projectId?.toString()) return;
 
+        console.log(updatedTask);
+
         const ownerId = updatedTask.owner?.id || updatedTask.owner._id || updatedTask.owner;
         if (ownerId?.toString() === currentUserId?.toString()) return;
 
