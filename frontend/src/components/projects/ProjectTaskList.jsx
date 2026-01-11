@@ -39,7 +39,8 @@ const ProjectTaskList = ({ projectId }) => {
 
 
     const { user } = useAuth();
-    const currentUserId = user.id;
+    console.log(user);
+    const currentUserId = user?.id;
 
     const filteredTasks = taskStatusFilter === 'all'
         ? tasks
@@ -92,9 +93,6 @@ const ProjectTaskList = ({ projectId }) => {
 
     const handleUpdateTask = useCallback((updatedTask) => {
         if (updatedTask.project !== projectId?.toString()) return;
-
-        console.log(updatedTask);
-        console.log(currentUserId);
 
         const ownerId = updatedTask.owner;
         if (ownerId?.toString() === currentUserId?.toString()) return;
