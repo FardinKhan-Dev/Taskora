@@ -76,7 +76,9 @@ const ProjectTaskList = ({ projectId }) => {
 
     const handleNewTask = useCallback((newTask) => {
         if (newTask.project !== projectId?.toString()) return;
-        if (newTask.owner === currentUserId?.toString()) return;
+
+        const ownerId = newTask.owner?._id || newTask.owner;
+        if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();
         dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
@@ -90,7 +92,9 @@ const ProjectTaskList = ({ projectId }) => {
 
     const handleUpdateTask = useCallback((updatedTask) => {
         if (updatedTask.project !== projectId?.toString()) return;
-        if (updatedTask.owner === currentUserId?.toString()) return;
+
+        const ownerId = updatedTask.owner?._id || updatedTask.owner;
+        if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();
 
@@ -108,7 +112,9 @@ const ProjectTaskList = ({ projectId }) => {
 
     const handleDeleteTask = useCallback((deletedTask) => {
         if (deletedTask.project !== projectId?.toString()) return;
-        if (deletedTask.owner === currentUserId?.toString()) return;
+
+        const ownerId = deletedTask.owner?._id || deletedTask.owner;
+        if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();
 
@@ -123,13 +129,15 @@ const ProjectTaskList = ({ projectId }) => {
     useEffect(() => {
         if (!projectId || !on || !emit) return;
 
+        const unsubs = [];
+
         const joinAndListen = () => {
             console.log(`Socket connected — ProjectTaskList joining Project ID: ${projectId}`);
             emit('joinProjects', [projectId]);
 
-            on('newTask', handleNewTask);
-            on('taskUpdated', handleUpdateTask);
-            on('taskDeleted', handleDeleteTask);
+            unsubs.push(on('newTask', handleNewTask));
+            unsubs.push(on('taskUpdated', handleUpdateTask));
+            unsubs.push(on('taskDeleted', handleDeleteTask));
         };
 
         if (isConnected) {
@@ -138,12 +146,16 @@ const ProjectTaskList = ({ projectId }) => {
 
         const cleanupConnect = on('connect', () => {
             console.log('🔄 Socket connected/reconnected - ProjectTaskList joining');
+            // Clear previous listeners before re-registering
+            unsubs.forEach(u => u());
+            unsubs.length = 0;
             joinAndListen();
         });
+        unsubs.push(cleanupConnect);
 
         return () => {
             console.log(`Socket: Leaving Project ID: ${projectId}`);
-            cleanupConnect();
+            unsubs.forEach(u => u());
             emit('leaveProject', projectId);
         };
     }, [projectId, on, emit, isConnected, handleNewTask, handleUpdateTask, handleDeleteTask]);
