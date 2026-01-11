@@ -32,9 +32,9 @@ const ProjectDetails = ({ projectId }) => {
   const handleUpdateProject = useCallback((updatedProject) => {
 
 
-    if (updatedProject._id !== projectId.toString()) return;
+    if (updatedProject._id !== projectId?.toString()) return;
 
-    if (updatedProject.owner === currentUserId.toString()) return;
+    if (updatedProject.owner === currentUserId?.toString()) return;
 
     markSynced();
 

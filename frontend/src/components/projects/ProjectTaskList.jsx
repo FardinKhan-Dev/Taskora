@@ -70,11 +70,8 @@ const ProjectTaskList = ({ projectId }) => {
 
 
     const handleNewTask = useCallback((newTask) => {
-
-
-        if (newTask.project !== projectId.toString()) return;
-
-        if (newTask.owner === currentUserId.toString()) return;
+        if (newTask.project !== projectId?.toString()) return;
+        if (newTask.owner === currentUserId?.toString()) return;
 
         markSynced();
         dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
@@ -83,14 +80,12 @@ const ProjectTaskList = ({ projectId }) => {
         }));
         toast.success(`A task has created and assigned to ${newTask.assignedTo.name}.`);
     },
-        [projectId, markSynced, dispatch]
+        [projectId, markSynced, dispatch, currentUserId]
     );
 
     const handleUpdateTask = useCallback((updatedTask) => {
-
-        if (updatedTask.project !== projectId.toString()) return;
-
-        if (updatedTask.owner === currentUserId.toString()) return;
+        if (updatedTask.project !== projectId?.toString()) return;
+        if (updatedTask.owner === currentUserId?.toString()) return;
 
         markSynced();
 
@@ -102,15 +97,13 @@ const ProjectTaskList = ({ projectId }) => {
         }));
         toast.success(`A task has been updated: ${updatedTask.title}.`);
     },
-        [projectId, dispatch, markSynced]
+        [projectId, dispatch, markSynced, currentUserId]
     );
 
 
     const handleDeleteTask = useCallback((deletedTask) => {
-
-        if (deletedTask.project !== projectId.toString()) return;
-
-        if (deletedTask.owner === currentUserId.toString()) return;
+        if (deletedTask.project !== projectId?.toString()) return;
+        if (deletedTask.owner === currentUserId?.toString()) return;
 
         markSynced();
 
@@ -119,7 +112,7 @@ const ProjectTaskList = ({ projectId }) => {
             if (index !== -1) draft.data.tasks.splice(index, 1);
         }));
         toast.success(`${deletedTask.title} has been deleted.`);
-    }, [projectId, dispatch, markSynced]);
+    }, [projectId, dispatch, markSynced, currentUserId]);
 
 
     useEffect(() => {

@@ -84,7 +84,7 @@ const ProjectMembersList = ({ projectId }) => {
         console.log(addedMember);
 
 
-        if (addedMember.projectId !== projectId.toString()) return;
+        if (addedMember.projectId !== projectId?.toString()) return;
 
         markSynced();
 
@@ -113,7 +113,7 @@ const ProjectMembersList = ({ projectId }) => {
 
     const handleMemberLeft = useCallback((leftMember) => {
 
-        if (leftMember.projectId !== projectId.toString()) return;
+        if (leftMember.projectId !== projectId?.toString()) return;
 
         markSynced();
 
