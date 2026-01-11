@@ -82,12 +82,14 @@ export default function SocketToastsListener() {
     );
 
     // Redirect if currently viewing the project
-    if (location.pathname === `/projects/${project._id}`) {
+    // Use window.location.pathname to avoid stale closure issues
+    const currentPath = window.location.pathname;
+    if (currentPath === `/projects/${project._id}` || currentPath.startsWith(`/projects/${project._id}/`)) {
       navigate('/projects');
     }
 
   },
-    [location.pathname, navigate]
+    [navigate]
   );
 
   // ✅ 5. Handle member joined
@@ -143,15 +145,18 @@ export default function SocketToastsListener() {
 
     console.log('✅ SocketToastsListener mounted');
 
+    // Store cleanup functions
+    const unsubs = [];
+
     // Function to register all listeners
     const registerListeners = () => {
       console.log('🔌 Registering Toast listeners NOW');
 
-      on("projectInvitation", handleProjectInvitation);
-      on("memberRemoved", handleMemberRemoved);
-      on("memberJoined", handleMemberJoined);
-      on("memberLeft", handleMemberLeft);
-      on("memberRoleChanged", handleRoleChanged);
+      unsubs.push(on("projectInvitation", handleProjectInvitation));
+      unsubs.push(on("memberRemoved", handleMemberRemoved));
+      unsubs.push(on("memberJoined", handleMemberJoined));
+      unsubs.push(on("memberLeft", handleMemberLeft));
+      unsubs.push(on("memberRoleChanged", handleRoleChanged));
     };
 
     // 1. If already connected, register immediately!
@@ -163,13 +168,18 @@ export default function SocketToastsListener() {
     // 2. Also listen for future connect events (reconnections)
     const cleanupConnect = on("connect", () => {
       console.log('🔄 Socket connected/reconnected - Registering listeners');
+      // Clear previous listeners to avoid duplicates on reconnect if any
+      unsubs.forEach(unsub => unsub());
+      unsubs.length = 0;
       registerListeners();
     });
 
+    unsubs.push(cleanupConnect);
+
     return () => {
-      cleanupConnect();
+      unsubs.forEach(unsub => unsub());
     };
-  }, [on, isConnected]);
+  }, [on, isConnected, handleProjectInvitation, handleMemberRemoved, handleMemberJoined, handleMemberLeft, handleRoleChanged]);
 
   return null;
 }
