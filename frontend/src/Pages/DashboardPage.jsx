@@ -310,7 +310,7 @@ const DashboardPage = () => {
           </div>
 
           {/* MESSAGES */}
-          <div className="bg-[#F9FAFB] dark:bg-[#18181b] flex flex-col p-6 rounded-2xl border border-gray-300 dark:border-gray-800">
+          <div className="bg-[#F9FAFB] dark:bg-[#18181b] flex flex-col h-[580px] p-6 rounded-2xl border border-gray-300 dark:border-gray-800">
 
             <div className="flex justify-end items-center mb-4">
               <select
@@ -325,7 +325,7 @@ const DashboardPage = () => {
                 ))}
               </select>
             </div>
-            <div className="flex-1 h-[400px] overflow-hidden">
+            <div className="flex-1 max-h-[400px] min-h-0 flex flex-col">
               <ProjectCommentSection projectId={activeProjectId} disableAutoScroll={true} />
             </div>
           </div>

@@ -154,9 +154,9 @@ const ProjectDetails = ({ projectId }) => {
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.1 }}
-              className="bg-[#F9FAFB] dark:bg-[#18181b] max-h-[580px] rounded-2xl shadow-lg p-5 overflow-hidden"
+              className="bg-[#F9FAFB] dark:bg-[#18181b] max-h-[400px] rounded-2xl shadow-lg p-5 flex flex-col"
             >
-              <ProjectCommentSection projectId={projectId} disableAutoScroll={true}/>
+              <ProjectCommentSection projectId={projectId} disableAutoScroll={true} />
             </motion.section>
           </div>
         </div>
