@@ -35,7 +35,7 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
 
 
 
-    const currentUserId = user?.id;
+    const currentUserId = user?._id;
 
     const { on, emit, isConnected } = useSocketEvents();
     const dispatch = useDispatch();
@@ -211,6 +211,9 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
                                 const showDate = dateKey !== lastDate;
                                 lastDate = dateKey;
                                 const mine = msg.user._id === currentUserId;
+                                console.log(msg);
+                                console.log(currentUserId);
+                                console.log(mine);
 
                                 return (
                                     <React.Fragment key={msg._id}>
