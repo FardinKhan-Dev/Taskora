@@ -211,9 +211,6 @@ const ProjectCommentSection = ({ projectId, disableAutoScroll = false }) => {
                                 const showDate = dateKey !== lastDate;
                                 lastDate = dateKey;
                                 const mine = msg.user._id === currentUserId;
-                                console.log(msg);
-                                console.log(currentUserId);
-                                console.log(mine);
 
                                 return (
                                     <React.Fragment key={msg._id}>
