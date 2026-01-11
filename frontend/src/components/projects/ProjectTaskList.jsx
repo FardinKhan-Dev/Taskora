@@ -39,7 +39,88 @@ const ProjectTaskList = ({ projectId }) => {
 
 
     const { user } = useAuth();
-    // ... (lines 42-124 skipped) ...
+    const currentUserId = user.id;
+
+    const filteredTasks = taskStatusFilter === 'all'
+        ? tasks
+        : tasks.filter(t => t.status === taskStatusFilter);
+
+
+    const handleCreateSuccess = () => {
+        setIsCreateModalOpen(false);
+        clearSynced()
+    };
+
+    const handleDeleteClick = async (taskId) => {
+        try {
+            await deleteTask(taskId).unwrap();
+            toast.success('Task deleted!');
+            clearSynced()
+            setSelectedTask(null)
+        } catch (err) {
+            toast.error('Failed to delete task.');
+        }
+    };
+
+    const handleEditSuccess = () => {
+        setIsEditModalOpen(false);
+        setEditingTask(null);
+        clearSynced()
+    };
+
+
+    const handleNewTask = useCallback((newTask) => {
+
+
+        if (newTask.project !== projectId.toString()) return;
+
+        if (newTask.owner === currentUserId.toString()) return;
+
+        markSynced();
+        dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
+            if (!draft?.data?.tasks) return;
+            draft.data.tasks.unshift(newTask);
+        }));
+        toast.success(`A task has created and assigned to ${newTask.assignedTo.name}.`);
+    },
+        [projectId, markSynced, dispatch]
+    );
+
+    const handleUpdateTask = useCallback((updatedTask) => {
+
+        if (updatedTask.project !== projectId.toString()) return;
+
+        if (updatedTask.owner === currentUserId.toString()) return;
+
+        markSynced();
+
+        dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
+            const index = draft.data.tasks.findIndex(t => t._id === updatedTask._id);
+            if (index !== -1) {
+                draft.data.tasks[index] = updatedTask;
+            }
+        }));
+        toast.success(`A task has been updated: ${updatedTask.title}.`);
+    },
+        [projectId, dispatch, markSynced]
+    );
+
+
+    const handleDeleteTask = useCallback((deletedTask) => {
+
+        if (deletedTask.project !== projectId.toString()) return;
+
+        if (deletedTask.owner === currentUserId.toString()) return;
+
+        markSynced();
+
+        dispatch(tasksApi.util.updateQueryData('getTasks', { projectId }, (draft) => {
+            const index = draft.data.tasks.findIndex(t => t._id === deletedTask._id);
+            if (index !== -1) draft.data.tasks.splice(index, 1);
+        }));
+        toast.success(`${deletedTask.title} has been deleted.`);
+    }, [projectId, dispatch, markSynced]);
+
 
     useEffect(() => {
         if (!projectId || !on || !emit) return;
