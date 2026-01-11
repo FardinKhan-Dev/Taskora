@@ -15,7 +15,55 @@ export default function SocketToastsListener() {
   const currentUserId = user?.id;
   const { on, emit, isConnected } = useSocketEvents();
 
-  // ... (lines 15-64 remain unchanged)
+  // ✅ 1. Fetch all projects so we can join their rooms
+  const { data } = useGetProjectsQuery();
+
+  // Extract IDs from the user's projects
+  const projectIds = data?.data?.projects?.map((p) => p._id) || [];
+
+  // ✅ 2. Join project rooms on mount and on reconnect
+  useEffect(() => {
+    if (!projectIds.length || !emit) return;
+
+    const joinAll = () => {
+      console.log(`🔌 SocketToastsListener joining ${projectIds.length} project rooms`);
+      emit("joinProjects", projectIds);
+    };
+
+    // Join on connect/reconnect
+    const offReconnect = on("connect", () => {
+      console.log("🔄 Socket reconnected — rejoining all projects...");
+      joinAll();
+    });
+
+    return () => offReconnect();
+  }, [emit, on, projectIds.join(",")]);
+
+  // ✅ 3. Handle user added to project
+  const handleProjectInvitation = useCallback((payload) => {
+    console.log('🔔 RECEIVED PROJECT INVITATION:', payload); // DEBUG
+    const { project, member } = payload;
+    if (!member?.user) {
+      console.warn('❌ Invalid invitation payload:', payload);
+      return;
+    }
+
+    dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
+      if (!draft?.data?.projects) return;
+
+      if (!draft.data.projects.some((p) => p._id === project._id)) {
+        draft.data.projects.push(project);
+
+      }
+    }));
+    toast.success(
+      member.project.name
+        ? `🎉 You were added to "${member.project.name}"`
+        : `🎉 You were added to a new project!`
+    );
+  },
+    []
+  );
 
   // ✅ 4. Handle user removed from project
   const handleMemberRemoved = useCallback(({ project, member }) => {
@@ -121,8 +169,7 @@ export default function SocketToastsListener() {
     return () => {
       cleanupConnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, isConnected]); // added isConnected
+  }, [on, isConnected]);
 
   return null;
 }
