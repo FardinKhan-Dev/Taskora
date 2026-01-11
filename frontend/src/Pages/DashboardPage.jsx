@@ -293,25 +293,25 @@ const DashboardPage = () => {
               className="rounded-lg bg-transparent p-2"
             />
             <div className="mt-4">
-                <h4 className="text-sm text-gray-200 mb-2">Tasks on {selectedDay.toLocaleDateString()}</h4>
-                {tasksDueOnSelectedDay.length === 0 ? (
-                  <p className="text-xs text-gray-400">No tasks due on this day.</p>
-                ) : (
-                  tasksDueOnSelectedDay.map((t) => (
-                    <div key={t._id} className="flex items-center justify-between dark:bg-[#0f1116] p-3 rounded-lg mb-2 border border-gray-700">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium darktext-white truncate">{t.title || t.name}</p>
-                        <p className="text-xs text-gray-400">{t.status || "To Do"}</p>
-                      </div>
+              <h4 className="text-sm text-gray-200 mb-2">Tasks on {selectedDay.toLocaleDateString()}</h4>
+              {tasksDueOnSelectedDay.length === 0 ? (
+                <p className="text-xs text-gray-400">No tasks due on this day.</p>
+              ) : (
+                tasksDueOnSelectedDay.map((t) => (
+                  <div key={t._id} className="flex items-center justify-between dark:bg-[#0f1116] p-3 rounded-lg mb-2 border border-gray-700">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium darktext-white truncate">{t.title || t.name}</p>
+                      <p className="text-xs text-gray-400">{t.status || "To Do"}</p>
                     </div>
-                  ))
-                )}
-              </div>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
 
           {/* MESSAGES */}
-          <div className="bg-[#F9FAFB] dark:bg-[#18181b] flex flex-col h-[580px] p-6 rounded-2xl border border-gray-300 dark:border-gray-800">
- 
+          <div className="bg-[#F9FAFB] dark:bg-[#18181b] flex flex-col p-6 rounded-2xl border border-gray-300 dark:border-gray-800">
+
             <div className="flex justify-end items-center mb-4">
               <select
                 value={activeProjectId}
@@ -325,7 +325,7 @@ const DashboardPage = () => {
                 ))}
               </select>
             </div>
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 h-[400px] overflow-hidden">
               <ProjectCommentSection projectId={activeProjectId} disableAutoScroll={true} />
             </div>
           </div>
