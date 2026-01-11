@@ -77,7 +77,7 @@ const ProjectTaskList = ({ projectId }) => {
     const handleNewTask = useCallback((newTask) => {
         if (newTask.project !== projectId?.toString()) return;
 
-        const ownerId = newTask.owner?._id || newTask.owner;
+        const ownerId = newTask.owner?.id || newTask.owner._id || newTask.owner;
         if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();
@@ -93,7 +93,7 @@ const ProjectTaskList = ({ projectId }) => {
     const handleUpdateTask = useCallback((updatedTask) => {
         if (updatedTask.project !== projectId?.toString()) return;
 
-        const ownerId = updatedTask.owner?._id || updatedTask.owner;
+        const ownerId = updatedTask.owner?.id || updatedTask.owner._id || updatedTask.owner;
         if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();
@@ -113,7 +113,7 @@ const ProjectTaskList = ({ projectId }) => {
     const handleDeleteTask = useCallback((deletedTask) => {
         if (deletedTask.project !== projectId?.toString()) return;
 
-        const ownerId = deletedTask.owner?._id || deletedTask.owner;
+        const ownerId = deletedTask.owner?.id || deletedTask.owner._id || deletedTask.owner;
         if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();
