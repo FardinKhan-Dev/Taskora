@@ -39,8 +39,7 @@ const ProjectTaskList = ({ projectId }) => {
 
 
     const { user } = useAuth();
-    console.log(user);
-    const currentUserId = user?.id;
+    const currentUserId = user?._id;
 
     const filteredTasks = taskStatusFilter === 'all'
         ? tasks
