@@ -51,6 +51,11 @@ const ProjectTaskList = ({ projectId }) => {
         clearSynced()
     };
 
+    const onTaskClick = (taskId) => {
+        setSelectedTaskId(taskId);
+        setIsTaskDetailsOpen(true);
+    };
+
     const handleDeleteClick = async (taskId) => {
         try {
             await deleteTask(taskId).unwrap();

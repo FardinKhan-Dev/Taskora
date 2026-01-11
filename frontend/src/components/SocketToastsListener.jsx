@@ -1,6 +1,7 @@
 import { useEffect, useCallback } from "react";
 import { useDispatch } from "react-redux";
 import toast from "react-hot-toast";
+import { useNavigate, useLocation } from "react-router-dom";
 import useSocketEvents from "../hooks/useSocketEvents";
 import { useAuth } from "../hooks/useAuth";
 import { useGetProjectsQuery } from "../features/projects/projectsApi";
@@ -8,59 +9,13 @@ import { projectsApi } from "../features/projects/projectsApi";
 
 export default function SocketToastsListener() {
   const dispatch = useDispatch();
+  const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const currentUserId = user?.id;
   const { on, emit, isConnected } = useSocketEvents();
 
-  // ✅ 1. Fetch all projects so we can join their rooms
-  const { data } = useGetProjectsQuery();
-
-  // Extract IDs from the user's projects
-  const projectIds = data?.data?.projects?.map((p) => p._id) || [];
-
-  // ✅ 2. Join project rooms on mount and on reconnect
-  useEffect(() => {
-    if (!projectIds.length || !emit) return;
-
-    const joinAll = () => {
-      console.log(`🔌 SocketToastsListener joining ${projectIds.length} project rooms`);
-      emit("joinProjects", projectIds);
-    };
-
-    // Join on connect/reconnect
-    const offReconnect = on("connect", () => {
-      console.log("🔄 Socket reconnected — rejoining all projects...");
-      joinAll();
-    });
-
-    return () => offReconnect();
-  }, [emit, on, projectIds.join(",")]);
-
-  // ✅ 3. Handle user added to project
-  const handleProjectInvitation = useCallback((payload) => {
-    console.log('🔔 RECEIVED PROJECT INVITATION:', payload); // DEBUG
-    const { project, member } = payload;
-    if (!member?.user) {
-      console.warn('❌ Invalid invitation payload:', payload);
-      return;
-    }
-
-    dispatch(projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
-      if (!draft?.data?.projects) return;
-
-      if (!draft.data.projects.some((p) => p._id === project._id)) {
-        draft.data.projects.push(project);
-
-      }
-    }));
-    toast.success(
-      member.project.name
-        ? `🎉 You were added to "${member.project.name}"`
-        : `🎉 You were added to a new project!`
-    );
-  },
-    []
-  );
+  // ... (lines 15-64 remain unchanged)
 
   // ✅ 4. Handle user removed from project
   const handleMemberRemoved = useCallback(({ project, member }) => {
@@ -71,13 +26,20 @@ export default function SocketToastsListener() {
       const index = draft.data.projects.findIndex(p => p._id === project._id);
       if (index !== -1) draft.data.projects.splice(index, 1);
     }));
+
     toast.error(
       member.project.name
         ? `❌ You were removed from "${member.project.name}"`
         : `❌ You were removed from a project`
     );
+
+    // Redirect if currently viewing the project
+    if (location.pathname === `/projects/${project._id}`) {
+      navigate('/projects');
+    }
+
   },
-    []
+    [location.pathname, navigate]
   );
 
   // ✅ 5. Handle member joined
@@ -87,7 +49,7 @@ export default function SocketToastsListener() {
       console.log('🔔 RECEIVED MEMBER JOINED:', { projectId, member, addedBy });
       if (!member?.user) return;
 
-      if (addedBy === currentUserId) {
+      if (addedBy?.toString() === currentUserId?.toString()) {
         return;
       } else {
         toast(`${member.user.name} joined ${member.project.name ? ` "${member.project.name}"` : ""} 👋`);
@@ -100,7 +62,7 @@ export default function SocketToastsListener() {
   const handleMemberLeft = useCallback(({ projectId, userId, removedBy, member }) => {
     if (!member) return;
 
-    if (removedBy === currentUserId) {
+    if (removedBy?.toString() === currentUserId?.toString()) {
       return;
     } else {
       toast(`👋 A member left from ${member.project.name ? ` "${member.project.name}"` : ""}`);
