@@ -60,10 +60,28 @@ const useSocketEvents = () => {
     };
   }, [user]);
 
-  // Function to get socket reference (for checking readiness)
-  const getSocket = useCallback(() => socketRef.current, []);
 
-  return { socket: socketRef, on, emit, isConnected, getSocket };
+const on = useCallback((eventName, callback) => {
+  if (!socketRef.current) {
+    console.warn(`Tried to register ${eventName} before socket ready.`);
+    return () => { };
+  }
+  console.log(`✅ Registering listener for: ${eventName}`); // DEBUG
+  socketRef.current.on(eventName, callback);
+  return () => socketRef.current?.off(eventName, callback);
+}, []);
+
+const emit = useCallback((eventName, data) => {
+  if (socketRef.current?.connected) {
+    socketRef.current.emit(eventName, data);
+  } else {
+    console.warn(`Cannot emit "${eventName}" — socket not connected.`);
+  }
+}, []);
+
+// Function to get socket reference (for checking readiness)
+const getSocket = useCallback(() => socketRef.current, []);
+
+return { socket: socketRef, on, emit, isConnected, getSocket };
 };
-
 export default useSocketEvents;
