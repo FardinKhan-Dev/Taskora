@@ -7,7 +7,8 @@ import {
     getUniquePersonalCategories,
     setTaskReminder,
     cancelTaskReminder,
-    generateSubtasks
+    generateSubtasks,
+    updateSubtaskStatus
 } from '../controllers/taskController.js';
 import { verifyJWT } from '../middleware/authMiddleware.js';
 import {
@@ -62,6 +63,13 @@ const taskRoutes = (fastify, _, done) => {
     }, cancelTaskReminder);
 
     fastify.post('/generate/:id', generateSubtasks);
+
+    fastify.put('/:id/subtasks/:subtaskId/update', {
+        preHandler: [
+            requireOwnership('task'),
+            canModifyTask
+        ]
+    }, updateSubtaskStatus);
 
     done();
 };

@@ -429,7 +429,8 @@ export {
     getUniquePersonalCategories,
     setTaskReminder,
     cancelTaskReminder,
-    generateSubtasks
+    generateSubtasks,
+    updateSubtaskStatus
 };
 
 // ... existing code ...
@@ -492,5 +493,51 @@ const generateSubtasks = async (request, reply) => {
         200,
         `Generated ${newSubtasks.length} subtasks using AI.`,
         { task: updatedTask }
+    );
+};
+
+const updateSubtaskStatus = async (request, reply) => {
+    const { id: taskId, subtaskId } = request.params;
+    const { completed } = request.body;
+    const userId = request.user._id;
+
+    const task = await Task.findById(taskId);
+    if (!task) throw CustomError.NotFound('Task not found.');
+
+    // Check authorization (Must be owner or project member)
+    if (task.owner.toString() !== userId.toString()) {
+        if (task.project) {
+            await checkProjectMembership(task.project, userId);
+        } else {
+            throw CustomError.Forbidden('Access denied.');
+        }
+    }
+
+    const subtask = task.subtasks.id(subtaskId);
+    if (!subtask) throw CustomError.NotFound('Subtask not found.');
+
+    subtask.isCompleted = completed;
+    await task.save();
+
+    // Invalidate Cache
+    await deleteCache(getTaskKey(taskId));
+    if (task.project) {
+        await deleteCache(getProjectTasksListKey(task.project));
+    } else {
+        await deleteCache(getPersonalTasksKey(task.owner));
+    }
+
+    // Socket Emit
+    const io = getIoInstance();
+    if (task.project) {
+        const projectRoom = `project:${task.project.toString()}`;
+        io.to(projectRoom).emit('taskUpdated', task.toObject());
+    }
+
+    return customResponse(
+        reply,
+        200,
+        'Subtask updated successfully.',
+        { task }
     );
 };

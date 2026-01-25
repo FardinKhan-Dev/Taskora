@@ -127,7 +127,7 @@ export default function LandingPage() {
   ];
 
   return (
-    <div className={`min-h-screen transition-colors duration-500 ${isDark
+    <main className={`min-h-screen transition-colors duration-500 ${isDark
       ? 'bg-gray-950 text-gray-100'
       : 'bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50 text-gray-900'
       }`}>
@@ -169,15 +169,14 @@ export default function LandingPage() {
                 </a>
               ))}
             </div>
-                        {/* Auth Buttons - Desktop */}
+            {/* Auth Buttons - Desktop */}
             <div className="hidden md:flex items-center space-x-3">
               <button
                 onClick={() => navigate('/login')}
-                className={`px-5 py-2 rounded-lg font-medium transition-all hover:scale-105 ${
-                  isDark 
-                    ? 'text-gray-300 hover:text-blue-400 hover:bg-gray-800' 
-                    : 'text-gray-700 hover:text-blue-600 hover:bg-gray-100'
-                }`}
+                className={`px-5 py-2 rounded-lg font-medium transition-all hover:scale-105 ${isDark
+                  ? 'text-gray-300 hover:text-blue-400 hover:bg-gray-800'
+                  : 'text-gray-700 hover:text-blue-600 hover:bg-gray-100'
+                  }`}
               >
                 Login
               </button>
@@ -211,24 +210,23 @@ export default function LandingPage() {
                 </a>
               ))}
             </div>
-                          
-              {/* Mobile Auth Buttons */}
-              <div className="flex flex-col space-y-2 pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
-                <button
-                  onClick={() => navigate('/login')}
-                  className={`py-2 px-4 rounded-lg font-medium text-left transition-colors ${
-                    isDark ? 'text-gray-300 hover:text-blue-400 hover:bg-gray-800' : 'text-gray-700 hover:text-blue-600 hover:bg-gray-100'
+
+            {/* Mobile Auth Buttons */}
+            <div className="flex flex-col space-y-2 pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
+              <button
+                onClick={() => navigate('/login')}
+                className={`py-2 px-4 rounded-lg font-medium text-left transition-colors ${isDark ? 'text-gray-300 hover:text-blue-400 hover:bg-gray-800' : 'text-gray-700 hover:text-blue-600 hover:bg-gray-100'
                   }`}
-                >
-                  Login
-                </button>
-                <button
-                  onClick={() => navigate('/register')}
-                  className="py-2 px-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg font-medium shadow-md hover:shadow-lg transition-all"
-                >
-                  Get Started
-                </button>
-              </div>
+              >
+                Login
+              </button>
+              <button
+                onClick={() => navigate('/register')}
+                className="py-2 px-4 bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-lg font-medium shadow-md hover:shadow-lg transition-all"
+              >
+                Get Started
+              </button>
+            </div>
           </div>
         )}
       </nav>
@@ -250,7 +248,7 @@ export default function LandingPage() {
                 <span className="bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent"> Amplify Your Impact</span>
               </h1>
 
-              <p className={`text-xl leading-relaxed ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+              <p className={`text-xl leading-relaxed ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
                 The intelligent workspace where personal productivity meets team collaboration. Track progress, analyze trends, and achieve more with AI-powered insights.
               </p>
 
@@ -287,7 +285,7 @@ export default function LandingPage() {
                 </div>
                 <div>
                   <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-                    Join <span className="font-bold text-blue-600">2,500+</span> productive teams
+                    Join <span className={`font-bold ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>2,500+</span> productive teams
                   </p>
                 </div>
               </div>
@@ -356,7 +354,7 @@ export default function LandingPage() {
                             <div key={i} className={`p-3 rounded-xl ${isDark ? 'bg-gray-800' : 'bg-gray-50'
                               }`}>
                               <div className="text-2xl mb-1">{stat.icon}</div>
-                              <p className="text-xl font-bold text-blue-600">{stat.num}</p>
+                              <p className={`text-xl font-bold ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>{stat.num}</p>
                               <p className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{stat.label}</p>
                             </div>
                           ))}
@@ -408,7 +406,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Everything You Need to <span className="text-blue-600">Succeed</span>
+              Everything You Need to <span className={isDark ? 'text-blue-400' : 'text-blue-600'}>Succeed</span>
             </h2>
             <p className={`text-xl max-w-2xl mx-auto ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
               Powerful features designed to streamline your workflow and boost team productivity
@@ -429,7 +427,7 @@ export default function LandingPage() {
                   {feature.icon}
                 </div>
                 <h3 className="text-xl font-bold mb-3">{feature.title}</h3>
-                <p className={isDark ? 'text-gray-400' : 'text-gray-600'}>{feature.description}</p>
+                <p className={isDark ? 'text-gray-300' : 'text-gray-700'}>{feature.description}</p>
               </div>
             ))}
           </div>
@@ -437,7 +435,7 @@ export default function LandingPage() {
           {/* Featured Screenshots */}
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-bold mb-4">
-              See TaskFlow in <span className="text-blue-600">Action</span>
+              See TaskFlow in <span className={isDark ? 'text-blue-400' : 'text-blue-600'}>Action</span>
             </h2>
             <p className={`text-lg ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
               Experience the interface that teams love
@@ -512,7 +510,7 @@ export default function LandingPage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold mb-4">
-              Loved by Teams <span className="text-blue-600">Worldwide</span>
+              Loved by Teams <span className={isDark ? 'text-blue-400' : 'text-blue-600'}>Worldwide</span>
             </h2>
             <p className={`text-xl ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>See what our users have to say about TaskFlow</p>
           </div>
@@ -538,7 +536,7 @@ export default function LandingPage() {
                   </div>
                   <div>
                     <p className="font-semibold">{testimonial.name}</p>
-                    <p className={`text-sm ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>{testimonial.role} at {testimonial.company}</p>
+                    <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{testimonial.role} at {testimonial.company}</p>
                   </div>
                 </div>
               </div>
@@ -583,7 +581,7 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="font-semibold text-white mb-4">Product</h4>
+              <h3 className="font-semibold text-white mb-4">Product</h3>
               <ul className="space-y-2 text-sm">
                 <li><a href="#features" className="hover:text-blue-400 transition-colors">Features</a></li>
                 <li><a href="#" className="hover:text-blue-400 transition-colors">Pricing</a></li>
@@ -592,7 +590,7 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="font-semibold text-white mb-4">Company</h4>
+              <h3 className="font-semibold text-white mb-4">Company</h3>
               <ul className="space-y-2 text-sm">
                 <li><a href="#about" className="hover:text-blue-400 transition-colors">About</a></li>
                 <li><a href="#" className="hover:text-blue-400 transition-colors">Blog</a></li>
@@ -601,7 +599,7 @@ export default function LandingPage() {
             </div>
 
             <div>
-              <h4 className="font-semibold text-white mb-4">Support</h4>
+              <h3 className="font-semibold text-white mb-4">Support</h3>
               <ul className="space-y-2 text-sm">
                 <li><a href="#contact" className="hover:text-blue-400 transition-colors">Contact</a></li>
                 <li><a href="#" className="hover:text-blue-400 transition-colors">Help Center</a></li>
@@ -652,6 +650,6 @@ export default function LandingPage() {
           </button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
