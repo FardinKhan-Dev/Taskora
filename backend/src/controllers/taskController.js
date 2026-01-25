@@ -427,6 +427,7 @@ export {
     updateTask,
     deleteTask,
     getUniquePersonalCategories,
+    setTaskReminder,
     cancelTaskReminder,
     generateSubtasks
 };
