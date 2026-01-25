@@ -1,7 +1,7 @@
 import { Worker } from 'bullmq';
 import pino from 'pino';
 import { connectWorkerDB } from './config/db.worker.js';
-import { connection } from './config/redis.js';
+import { connection, redisConfig } from './config/redis.js';
 import { QueueNames } from './queues/queue.js';
 import { aiProcessor } from './queues/processors/ai.processor.js';
 import { emailProcessor } from './queues/processors/email.processor.js';
@@ -40,24 +40,24 @@ const startWorkers = async () => {
     workerLogger.info('BullMQ Worker starting and connected to Redis.');
 
     const aiWorker = new Worker(QueueNames.AI, aiProcessor, {
-        connection,
+        connection: redisConfig,
         concurrency: 2,
         defaultJobOptions
     });
 
     const emailWorker = new Worker(QueueNames.EMAIL, emailProcessor, {
-        connection,
+        connection: redisConfig,
         concurrency: 5,
         defaultJobOptions
     });
 
     const scheduledWorker = new Worker(QueueNames.SCHEDULED, reminderProcessor, {
-        connection,
+        connection: redisConfig,
         concurrency: 1,
     });
 
     const notificationWorker = new Worker(QueueNames.NOTIFICATION, notificationProcessor, {
-        connection,
+        connection: redisConfig,
         concurrency: 10,
         defaultJobOptions
     });

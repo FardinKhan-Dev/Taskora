@@ -1,5 +1,5 @@
 import { Queue } from 'bullmq';
-import { connection } from '../config/redis.js';
+import { connection, redisConfig } from '../config/redis.js';
 
 
 
@@ -16,7 +16,7 @@ const queues = {};
 
 const getQueue = (name) => {
     if (!queues[name]) {
-        queues[name] = new Queue(name, { connection });
+        queues[name] = new Queue(name, { connection: redisConfig });
     }
     return queues[name];
 };
