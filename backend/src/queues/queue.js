@@ -27,7 +27,6 @@ export const addJob = async (queueName, jobName, data, opts) => {
 
     try {
         const job = await queue.add(jobName, data, opts);
-        console.log(`Job ${job.id} added to ${queueName}: ${jobName}`);
         return job;
     } catch (error) {
         console.error(`Error adding job to ${queueName}:`, error);

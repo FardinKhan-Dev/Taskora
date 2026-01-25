@@ -1,7 +1,12 @@
 import { Worker } from 'bullmq';
 import pino from 'pino';
+import dotenv from 'dotenv';
+import http from 'http';
 import { connectWorkerDB } from './config/db.worker.js';
 import { connection, redisConfig } from './config/redis.js';
+
+dotenv.config({ path: './.env' });
+
 import { QueueNames } from './queues/queue.js';
 import { aiProcessor } from './queues/processors/ai.processor.js';
 import { emailProcessor } from './queues/processors/email.processor.js';
@@ -90,6 +95,17 @@ const startWorkers = async () => {
 
     notificationWorker.on('completed', handleCompletion);
     notificationWorker.on('failed', handleFailure);
+
+    // Render Health Check Dummy Server
+    const PORT = process.env.WORKER_PORT || 8080;
+    const healthServer = http.createServer((req, res) => {
+        res.writeHead(200);
+        res.end('Worker is running');
+    });
+
+    healthServer.listen(PORT, '0.0.0.0', () => {
+        workerLogger.info(`Health check server listening on port ${PORT}`);
+    });
 }
 
 startWorkers()
