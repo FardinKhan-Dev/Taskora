@@ -83,12 +83,12 @@ const Header = ({ toggleSidebar }) => {
                 <button
                     onClick={toggleSidebar}
                     aria-label="Toggle sidebar"
-                    className="p-2.5 rounded-xl text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60 transition-all duration-200 md:hidden"
+                    className="p-2.5 rounded-xl text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60 transition-all duration-200 xl:hidden"
                 >
                     <Menu className="w-5 h-5" />
                 </button>
 
-                <div className="hidden lg:flex relative group">
+                <div className="hidden md:flex relative group">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
                     <input
                         type="search"
