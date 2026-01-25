@@ -47,22 +47,13 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
             // 1. Update the 'getTask' query cache for the specific taskId
             dispatch(
                 tasksApi.util.updateQueryData('getTask', taskId, (draft) => {
-                    // CRITICAL: Check the structure of your API response.
-                    // Assuming data is nested like: { data: { task: {...} } }
                     if (draft.data && draft.data.task) {
                         const analysis = data.analysis;
 
-                        // Apply the AI suggestions directly to the cached task object
                         draft.data.task.priority = analysis.priority;
                         draft.data.task.category = analysis.category;
                         draft.data.task.tags = analysis.tags;
-                        // Assuming you have a field for the suggested description/subtasks
-                        draft.data.task.description = analysis.description; // Or a specific AI field
-
-                        // You should also update the subtasks field if the AI generated them
-                        // draft.data.task.subtasks = analysis.subtasks; // <-- Uncomment if your payload sends subtasks
-
-                        toast.success('🧠 AI analysis complete! Details updated.');
+                        draft.data.task.description = analysis.description
                     }
                 })
             );
@@ -336,20 +327,20 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
                                             <ul className="space-y-2.5">
                                                 {subtasks.map((subtask) => (
                                                     <motion.li
-                                                        key={subtask.id}
+                                                        key={subtask._id || subtask.id}
                                                         initial={{ x: -20, opacity: 0 }}
                                                         animate={{ x: 0, opacity: 1 }}
                                                         className="flex items-start p-2.5 rounded-lg hover:bg-gray-700/50 transition"
                                                     >
                                                         <input
                                                             type="checkbox"
-                                                            checked={subtask.completed}
-                                                            onChange={() => handleSubtaskToggle(subtask.id, subtask.completed)}
+                                                            checked={subtask.isCompleted || subtask.completed}
+                                                            onChange={() => handleSubtaskToggle(subtask._id || subtask.id, subtask.isCompleted || subtask.completed)}
                                                             className="mt-1 mr-3 w-4 h-4 text-blue-600 rounded"
                                                             disabled={isUpdatingSubtask}
                                                         />
-                                                        <span className={`text-sm ${subtask.completed ? 'line-through text-gray-500' : 'text-gray-300'}`}>
-                                                            {subtask.description}
+                                                        <span className={`text-sm ${subtask.isCompleted || subtask.completed ? 'line-through text-gray-500' : 'text-gray-300'}`}>
+                                                            {subtask.title || subtask.description}
                                                         </span>
                                                     </motion.li>
                                                 ))}
