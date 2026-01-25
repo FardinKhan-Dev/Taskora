@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useDispatch } from 'react-redux';
-import { useGetTaskQuery, useUpdateSubtaskMutation, tasksApi } from '../../features/tasks/tasksApi';
+import { useGetTaskQuery, useUpdateSubtaskMutation, useGenerateSubtasksMutation, tasksApi } from '../../features/tasks/tasksApi';
 import { Modal } from '../ui/reusableComponents/index';
 import useSocketEvents from '../../hooks/useSocketEvents';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -18,20 +18,32 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
 
     const { data, isLoading, isError, error } = useGetTaskQuery(taskId);
     const task = data?.data?.task
-    
-    
-    
+
+
+
 
     const [updateSubtask, { isLoading: isUpdatingSubtask }] = useUpdateSubtaskMutation();
+    const [generateSubtasks, { isLoading: isGenerating }] = useGenerateSubtasksMutation();
+
+    const handleGenerateSubtasks = async () => {
+        try {
+            await generateSubtasks(taskId).unwrap();
+            toast.success("Subtasks generated successfully!");
+            setIsSubtasksOpen(true);
+        } catch (error) {
+            console.error(error);
+            toast.error("Failed to generate subtasks.");
+        }
+    };
 
     const { on } = useSocketEvents();
     const dispatch = useDispatch();
 
     const handleAnalysisComplete = useCallback((data) => {
         console.log("Payload", data);
-        
+
         if (data.taskId === taskId) {
-            
+
             // 1. Update the 'getTask' query cache for the specific taskId
             dispatch(
                 tasksApi.util.updateQueryData('getTask', taskId, (draft) => {
@@ -39,7 +51,7 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
                     // Assuming data is nested like: { data: { task: {...} } }
                     if (draft.data && draft.data.task) {
                         const analysis = data.analysis;
-                        
+
                         // Apply the AI suggestions directly to the cached task object
                         draft.data.task.priority = analysis.priority;
                         draft.data.task.category = analysis.category;
@@ -271,12 +283,37 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
                             onClick={() => setIsSubtasksOpen(!isSubtasksOpen)}
                             className="w-full p-4 flex items-center justify-between text-left hover:bg-gray-700/50 transition rounded-t-lg"
                         >
-                            <h3 className="text-sm font-semibold text-white flex items-center gap-2">
-                                <CheckSquare className="w-4 h-4 text-blue-500" />
-                                AI-Generated Sub-tasks
-                                {isUpdatingSubtask && <Loader2 className="w-4 h-4 animate-spin text-blue-500" />}
-                            </h3>
-                            {isSubtasksOpen ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
+                            <div className="flex items-center gap-3">
+                                <h3 className="text-sm font-semibold text-white flex items-center gap-2">
+                                    <CheckSquare className="w-4 h-4 text-blue-500" />
+                                    AI-Generated Sub-tasks
+                                </h3>
+                                {(subtasks.length === 0 && !isGenerating) && (
+                                    <button
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleGenerateSubtasks();
+                                        }}
+                                        disabled={isGenerating}
+                                        className="px-2 py-1 text-[10px] font-medium bg-blue-600 hover:bg-blue-500 text-white rounded shadow-sm flex items-center gap-1 transition-colors"
+                                    >
+                                        <Zap className="w-3 h-3" />
+                                        Generate
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                                {isGenerating ? (
+                                    <span className="text-xs font-medium text-blue-400 flex items-center gap-1 animate-pulse">
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                        AI is thinking...
+                                    </span>
+                                ) : isUpdatingSubtask && (
+                                    <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                                )}
+                                {isSubtasksOpen ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
+                            </div>
                         </button>
 
                         <AnimatePresence>
@@ -289,11 +326,11 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
                                     className="overflow-hidden"
                                 >
                                     <div className="p-4 pt-0">
-                                        {isLoading ? (
-                                            <div className="flex flex-col items-center p-6 bg-blue-900/20 text-blue-400 rounded-lg">
+                                        {(isLoading || isGenerating) ? (
+                                            <div className="flex flex-col items-center p-6 bg-blue-900/20 text-blue-400 rounded-lg animate-pulse">
                                                 <Zap className="w-6 h-6 animate-pulse mb-3" />
-                                                <p className="text-sm font-medium">AI is analyzing...</p>
-                                                <p className="text-xs">Generating subtasks</p>
+                                                <p className="text-sm font-medium">AI is thinking...</p>
+                                                <p className="text-xs opacity-75">Breaking down your task</p>
                                             </div>
                                         ) : subtasks.length > 0 ? (
                                             <ul className="space-y-2.5">
@@ -332,9 +369,9 @@ const TaskDetails = ({ taskId, isProjectTask = false, projectId = null }) => {
 
             <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title={`Edit: ${task.title}`} size="lg">
                 <Suspense fallback={<div className="p-6 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto" /> Loading...</div>}>
-                    {(projectId && isProjectTask) ? 
-                    <LazyEditTaskForm task={task} isProjectTask={true} projectId={projectId} onClose={() => setIsEditModalOpen(false)} />
-                    : <LazyEditTaskForm task={task} onClose={() => setIsEditModalOpen(false)} />} 
+                    {(projectId && isProjectTask) ?
+                        <LazyEditTaskForm task={task} isProjectTask={true} projectId={projectId} onClose={() => setIsEditModalOpen(false)} />
+                        : <LazyEditTaskForm task={task} onClose={() => setIsEditModalOpen(false)} />}
                 </Suspense>
             </Modal>
         </>
