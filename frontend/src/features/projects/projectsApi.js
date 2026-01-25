@@ -6,7 +6,10 @@ export const projectsApi = api.injectEndpoints({
     endpoints: (builder) => ({
 
         getProjects: builder.query({
-            query: () => '/projects',
+            query: ({ search } = {}) => ({
+                url: '/projects',
+                params: search ? { search } : {},
+            }),
             providesTags: (result) => {
                 const projects = result?.data?.projects;
                 if (Array.isArray(projects) && projects.length > 0) {

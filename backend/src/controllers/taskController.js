@@ -427,6 +427,69 @@ export {
     updateTask,
     deleteTask,
     getUniquePersonalCategories,
-    setTaskReminder,
-    cancelTaskReminder
+    cancelTaskReminder,
+    generateSubtasks
+};
+
+// ... existing code ...
+
+const generateSubtasks = async (request, reply) => {
+    const { id: taskId } = request.params;
+    const userId = request.user._id;
+
+    // Authorization checks
+    const task = await Task.findById(taskId);
+    if (!task) throw CustomError.NotFound('Task not found.');
+
+    // Check if user has write access (Owner or Project Member)
+    if (task.owner.toString() !== userId.toString()) {
+        if (task.project) {
+            await checkProjectMembership(task.project, userId);
+        } else {
+            throw CustomError.Forbidden('Access denied.');
+        }
+    }
+
+    // Call AI Service
+    // Dynamic import to avoid circular dependencies if any, or just standard import at top
+    const { generateSubtasksForTask } = await import('../services/aiService.js');
+
+    const aiResult = await generateSubtasksForTask(task.title, task.description);
+
+    // Create subtask objects
+    const newSubtasks = aiResult.subtasks.map(title => ({
+        title,
+        isCompleted: false
+    }));
+
+    // Update Task
+    const updatedTask = await Task.findByIdAndUpdate(
+        taskId,
+        { $push: { subtasks: { $each: newSubtasks } } },
+        { new: true, runValidators: true }
+    )
+        .populate('assignedTo', 'name avatar')
+        .populate('owner', 'name avatar');
+
+    // Invalidate Cache
+    await deleteCache(getTaskKey(taskId));
+    if (updatedTask.project) {
+        await deleteCache(getProjectTasksListKey(updatedTask.project));
+    } else {
+        await deleteCache(getPersonalTasksKey(updatedTask.owner));
+    }
+
+    // Socket Emit
+    const io = getIoInstance();
+    if (updatedTask.project) {
+        const projectRoom = `project:${updatedTask.project.toString()}`;
+        io.to(projectRoom).emit('taskUpdated', updatedTask.toObject());
+    }
+
+    return customResponse(
+        reply,
+        200,
+        `Generated ${newSubtasks.length} subtasks using AI.`,
+        { task: updatedTask }
+    );
 };

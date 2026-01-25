@@ -14,10 +14,10 @@ export const tasksApi = api.injectEndpoints({
             }),
             providesTags: (result, error, { projectId } = {}) => {
                 const tasks = result?.data?.tasks;
-                
+
                 const listTag = projectId ? `LIST-PROJECT-${projectId}` : 'LIST-PERSONAL';
 
-                let tags = [ { type: TASK_TAG, id: listTag } ];
+                let tags = [{ type: TASK_TAG, id: listTag }];
 
                 if (Array.isArray(tasks) && tasks.length > 0) {
                     tags = [
@@ -38,7 +38,7 @@ export const tasksApi = api.injectEndpoints({
             }),
             invalidatesTags: (result, error, { projectId }) => {
                 const listTag = projectId ? `LIST-PROJECT-${projectId}` : 'LIST-PERSONAL';
-                return [ { type: TASK_TAG, id: listTag } ];
+                return [{ type: TASK_TAG, id: listTag }];
             },
         }),
 
@@ -49,14 +49,14 @@ export const tasksApi = api.injectEndpoints({
                 body: data,
             }),
             invalidatesTags: (result, error, { id }) => {
-                const updatedTask = result?.data?.task; 
+                const updatedTask = result?.data?.task;
                 const taskId = id;
-                const listTag = updatedTask?.project 
-                    ? `LIST-PROJECT-${updatedTask.project}` 
-                    : 'LIST-PERSONAL'; 
+                const listTag = updatedTask?.project
+                    ? `LIST-PROJECT-${updatedTask.project}`
+                    : 'LIST-PERSONAL';
                 return [
-                    { type: TASK_TAG, id: taskId },      
-                    { type: TASK_TAG, id: listTag },    
+                    { type: TASK_TAG, id: taskId },
+                    { type: TASK_TAG, id: listTag },
                     { type: CATEGORY_TAG, id: 'LIST' }
                 ];
             },
@@ -84,18 +84,18 @@ export const tasksApi = api.injectEndpoints({
             invalidatesTags: (result, error, { taskId }) => [{ type: TASK_TAG, id: taskId }],
         }),
 
-       deleteTask: builder.mutation({
+        deleteTask: builder.mutation({
             query: (id) => ({
                 url: `tasks/${id}`,
                 method: 'DELETE',
             }),
-            invalidatesTags: (result, error, {id, arg}) => {
+            invalidatesTags: (result, error, { id, arg }) => {
                 const deletedTaskProjectId = arg?.projectId
                 const taskId = id
                 const listTag = deletedTaskProjectId ? `LIST-PROJECT-${deletedTaskProjectId}` : 'LIST-PERSONAL';
                 return [
-                    { type: TASK_TAG, id: taskId },      
-                    { type: TASK_TAG, id: listTag },    
+                    { type: TASK_TAG, id: taskId },
+                    { type: TASK_TAG, id: listTag },
                     { type: CATEGORY_TAG, id: 'LIST' }
                 ];
             },
@@ -136,7 +136,7 @@ export const {
     useGenerateSubtasksMutation,
     useUpdateSubtaskMutation,
     useDeleteTaskMutation,
-    useGetUniquePersonalCategoriesQuery, 
+    useGetUniquePersonalCategoriesQuery,
     useSetTaskReminderMutation,
     useCancelTaskReminderMutation
 } = tasksApi;

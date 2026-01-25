@@ -27,7 +27,7 @@ const ProjectDetails = ({ projectId }) => {
 
 
   const { user } = useAuth();
-  const currentUserId = user.id;
+  const currentUserId = user?._id;
 
   const handleUpdateProject = useCallback((updatedProject) => {
 

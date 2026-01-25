@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Menu, Search, Bell, ChevronDown, User, Settings, LogOut, Moon, Sun } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../../hooks/useAuth';
 import { useLogoutMutation } from '../../features/auth/authApi';
@@ -8,15 +8,24 @@ import { useLogoutMutation } from '../../features/auth/authApi';
 const Header = ({ toggleSidebar }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isDarkMode, setIsDarkMode] = useState(() => {
-        return localStorage.getItem('darkMode') === 'true' || 
-               (!localStorage.getItem('darkMode') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        return localStorage.getItem('darkMode') === 'true' ||
+            (!localStorage.getItem('darkMode') && window.matchMedia('(prefers-color-scheme: dark)').matches);
     });
     const menuRef = useRef(null);
     const { user } = useAuth();
-    
-    
-    
+
+    // Search State
+    const [searchQuery, setSearchQuery] = useState('');
+    const navigate = useNavigate();
+
     const [logout] = useLogoutMutation();
+
+    const handleSearch = (e) => {
+        if (e.key === 'Enter' && searchQuery.trim()) {
+            navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+            setIsMenuOpen(false);
+        }
+    };
 
     // Sync dark mode with system & persist
     useEffect(() => {
@@ -52,8 +61,8 @@ const Header = ({ toggleSidebar }) => {
         const initial = user?.name ? user.name[0].toUpperCase() : 'U';
         if (user?.avatar) {
             return (
-                <img 
-                    src={user.avatar} 
+                <img
+                    src={user.avatar}
                     alt={`${user.name}'s avatar`}
                     className="w-9 h-9 rounded-full object-cover ring-2 ring-white dark:ring-gray-700 shadow-md"
                 />
@@ -68,10 +77,10 @@ const Header = ({ toggleSidebar }) => {
 
     return (
         <header className="sticky top-0 z-40 h-16 w-full bg-[#F9FAFB] dark:bg-[#1b1c1d] backdrop-blur-xl shadow-lg border-b border-gray-200/50 dark:border-gray-700/50 flex items-center justify-between px-4 lg:px-8">
-            
+
             {/* LEFT: Logo + Search */}
             <div className="flex items-center space-x-4">
-                <button 
+                <button
                     onClick={toggleSidebar}
                     aria-label="Toggle sidebar"
                     className="p-2.5 rounded-xl text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700/60 transition-all duration-200 md:hidden"
@@ -83,7 +92,10 @@ const Header = ({ toggleSidebar }) => {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
                     <input
                         type="search"
-                        placeholder="Search tasks, projects, users..."
+                        placeholder="Search tasks, projects..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onKeyDown={handleSearch}
                         className="w-96 pl-11 pr-5 py-2.5 text-sm border border-gray-300 dark:border-gray-600 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/30 bg-gray-50/80 dark:bg-[#282a2c] dark:text-white placeholder-gray-400 backdrop-blur-sm transition-all duration-100"
                     />
                 </div>

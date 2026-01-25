@@ -77,7 +77,7 @@ const ProjectTaskList = ({ projectId }) => {
     const handleNewTask = useCallback((newTask) => {
         if (newTask.project !== projectId?.toString()) return;
 
-        const ownerId = newTask.owner;
+        const ownerId = newTask.owner?._id || newTask.owner;
         if (ownerId?.toString() === currentUserId?.toString()) return;
 
         markSynced();

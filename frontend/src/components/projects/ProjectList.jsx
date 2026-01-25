@@ -28,7 +28,7 @@ const ProjectList = () => {
   const { markSynced, clearSynced, shouldRefetch } = useSocketSync('getProjects');
   const dispatch = useDispatch();
   const { user } = useAuth();
-  const currentUserId = user.id;
+  const currentUserId = user?._id;
 
   // ✅ Fix: Join rooms reliably (handling connections/reconnections)
   useEffect(() => {
