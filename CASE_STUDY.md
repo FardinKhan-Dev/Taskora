@@ -1,7 +1,7 @@
 # DIGITAL TRANSFORMATION CASE STUDY
 ### *TaskFlow: Transforming Team Chaos into Calculated Velocity with AI & Real-Time Sync*
 
-![Project Banner](./docs/screenshots/homepage_banner.png)
+![Project Banner](./docs/screenshots/landingpage.png)
 
 ---
 
@@ -51,7 +51,7 @@ Traditional tools hide data in nested menus. TaskFlow provides a high-level over
 *   **Feature**: Aggregated status cards and deadline tracking.
 *   **Benefit**: Managers save 2 hours/week on status meetings.
 
-![Dashboard Screenshot](./docs/screenshots/dashboard_view.png)
+![Dashboard Screenshot](./docs/screenshots/dashboard-previewdark.png)
 
 ## B. The Real-Time Project Workspace
 **The Goal:** Seamless Execution.
@@ -59,14 +59,14 @@ We built a dynamic workspace where every click syncs instantly.
 *   **Feature**: Drag-and-drop Kanban & List views with Socket.IO sync.
 *   **Benefit**: No more "Did you update the ticket?" conversations. It's already done.
 
-![Project Board Screenshot](./docs/screenshots/project_board.png)
+![Project Board Screenshot](./docs/screenshots/project-previewDark.png)
 
 ## C. Smart Analytics & Reporting
 **The Goal:** Data-Driven Improvement.
 **Problem Solved**: "Gut feeling" management.
 **Solution**: Visualizing completion rates, team velocity, and task distribution over time.
 
-![Analytics Screenshot](./docs/screenshots/analytics_view.png)
+![Analytics Screenshot](./docs/screenshots/analytics-previewDark.png)
 
 ---
 
@@ -86,12 +86,12 @@ We don't choose technology because it's "trendy"; we choose it to solve expensiv
 ## ⚡ Validated Performance Metrics
 **Speed is the ultimate competitive advantage.** TaskFlow is engineered for performance.
 
-*   **Performance**: **98/100** (Turbo Fast)
-*   **Accessibility**: **95/100** (Inclusive Design)
+*   **Performance**: **99/100** (Turbo Fast)
+*   **Accessibility**: **100/100** (Inclusive Design)
 *   **Best Practices**: **96/100** (Secure & Robust)
 *   **SEO**: **100/100** (Optimized)
 
-![Lighthouse Score](./docs/screenshots/lighthouse_score.png)
+![Lighthouse Score](./docs/screenshots/taskflow-lighthouse-score.png)
 
 # 4. Conclusion
 Project Management is not just about lists; it is about **synchronization**.
