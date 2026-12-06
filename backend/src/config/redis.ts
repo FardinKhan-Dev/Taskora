@@ -17,7 +17,10 @@ const redisConfig: RedisOptions = {
 };
 
 let redisUrlFallback: string | undefined;
-const activeRedisUrl = process.env.DEV_REDIS_URL || process.env.REDIS_URL;
+const isProd = process.env.NODE_ENV === 'production';
+const activeRedisUrl = isProd
+  ? process.env.REDIS_URL
+  : process.env.DEV_REDIS_URL || process.env.REDIS_URL;
 
 if (activeRedisUrl) {
   try {

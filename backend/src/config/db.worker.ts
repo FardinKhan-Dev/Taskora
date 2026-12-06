@@ -7,7 +7,10 @@ dotenv.config({ path: './.env' });
 const workerDbLogger = pino({ name: 'mongodb-worker', level: 'info' });
 
 export const connectWorkerDB = async (): Promise<void> => {
-  const MONGODB_URI = process.env.DEV_MONGODB_URI;
+  const isProd = process.env.NODE_ENV === 'production';
+  const MONGODB_URI = isProd
+    ? process.env.MONGODB_URI
+    : process.env.DEV_MONGODB_URI || process.env.MONGODB_URI;
 
   if (!MONGODB_URI) {
     workerDbLogger.fatal('FATAL: MONGODB_URI is not defined in environment variables.');

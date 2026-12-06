@@ -8,7 +8,10 @@ const redisConnector = async (server: FastifyInstance): Promise<Redis> => {
   let client: Redis;
   let subscriberClient: Redis;
 
-  const activeRedisUrl = process.env.DEV_REDIS_URL || process.env.REDIS_URL;
+  const isProd = process.env.NODE_ENV === 'production';
+  const activeRedisUrl = isProd
+    ? process.env.REDIS_URL
+    : process.env.DEV_REDIS_URL || process.env.REDIS_URL;
   const retryStrategy = (times: number) => (times > 5 ? null : Math.min(times * 200, 2000));
 
   if (activeRedisUrl) {
