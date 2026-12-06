@@ -6,14 +6,22 @@ dotenv.config({ path: './.env' });
 const redisConfig: RedisOptions = {
   maxRetriesPerRequest: null,
   enableReadyCheck: false,
+  commandTimeout: 3000,
   lazyConnect: process.env.NODE_ENV === 'test' || process.env.npm_lifecycle_event === 'test',
+  retryStrategy(times: number) {
+    if (times > 5) {
+      return null;
+    }
+    return Math.min(times * 200, 2000);
+  },
 };
 
 let redisUrlFallback: string | undefined;
+const activeRedisUrl = process.env.DEV_REDIS_URL || process.env.REDIS_URL;
 
-if (process.env.DEV_REDIS_URL) {
+if (activeRedisUrl) {
   try {
-    const parsedUrl = new URL(process.env.DEV_REDIS_URL);
+    const parsedUrl = new URL(activeRedisUrl);
     redisConfig.host = parsedUrl.hostname;
     redisConfig.port = Number(parsedUrl.port);
     redisConfig.password = parsedUrl.password;
@@ -26,7 +34,7 @@ if (process.env.DEV_REDIS_URL) {
     }
   } catch (err) {
     console.error('Failed to parse REDIS_URL:', err);
-    redisUrlFallback = process.env.REDIS_URL;
+    redisUrlFallback = activeRedisUrl;
   }
 } else {
   redisConfig.host = process.env.REDIS_HOST || '127.0.0.1';

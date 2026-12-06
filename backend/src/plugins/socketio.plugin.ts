@@ -92,8 +92,14 @@ const socketioPlugin = async (fastify: FastifyInstance, _options: Record<string,
 
     if (!redisSubscriber) return;
 
-    await redisSubscriber.subscribe(AI_ANALYSIS_CHANNEL);
-    fastify.log.info(`Subscribed to Redis channel: ${AI_ANALYSIS_CHANNEL}`);
+    try {
+      await redisSubscriber.subscribe(AI_ANALYSIS_CHANNEL);
+      fastify.log.info(`Subscribed to Redis channel: ${AI_ANALYSIS_CHANNEL}`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      fastify.log.warn(`Redis subscribe skipped (${message}). Continuing without AI pub/sub.`);
+      return;
+    }
 
     redisSubscriber.on('message', (channel: string, message: string) => {
       if (channel === AI_ANALYSIS_CHANNEL) {
@@ -118,8 +124,12 @@ const socketioPlugin = async (fastify: FastifyInstance, _options: Record<string,
   fastify.addHook('onClose', (_instance, done) => {
     io.close();
     if (fastify.redisSubscriber) {
-      fastify.redisSubscriber.unsubscribe(AI_ANALYSIS_CHANNEL);
-      fastify.redisSubscriber.disconnect();
+      try {
+        fastify.redisSubscriber.unsubscribe(AI_ANALYSIS_CHANNEL);
+        fastify.redisSubscriber.disconnect();
+      } catch {
+        // Ignore cleanup errors when Redis is already disconnected
+      }
     }
     done();
   });

@@ -29,13 +29,12 @@ export const addJob = async <T = unknown>(
     return { id: `test-${jobName}`, name: jobName, data } as unknown as Job<T>;
   }
 
-  const queue = getQueue(queueName);
-
   try {
+    const queue = getQueue(queueName);
     const job = await queue.add(jobName, data, opts);
     return job;
   } catch (error) {
-    console.error(`Error adding job to ${queueName}:`, error);
-    throw error;
+    console.warn(`Redis queue unavailable for ${queueName}:${jobName}, skipping background job:`, error);
+    return null as unknown as Job<T>;
   }
 };

@@ -8,19 +8,26 @@ const redisConnector = async (server: FastifyInstance): Promise<Redis> => {
   let client: Redis;
   let subscriberClient: Redis;
 
-  if (process.env.DEV_REDIS_URL) {
+  const activeRedisUrl = process.env.DEV_REDIS_URL || process.env.REDIS_URL;
+  const retryStrategy = (times: number) => (times > 5 ? null : Math.min(times * 200, 2000));
+
+  if (activeRedisUrl) {
     const redisOptions = {
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
+      commandTimeout: 3000,
+      retryStrategy,
     };
 
-    client = new Redis(process.env.DEV_REDIS_URL, redisOptions);
-    subscriberClient = new Redis(process.env.DEV_REDIS_URL, redisOptions);
+    client = new Redis(activeRedisUrl, redisOptions);
+    subscriberClient = new Redis(activeRedisUrl, redisOptions);
   } else {
     const redisConfig = {
       host: process.env.REDIS_HOST || '127.0.0.1',
       port: Number(process.env.REDIS_PORT) || 6379,
       maxRetriesPerRequest: null,
+      commandTimeout: 3000,
+      retryStrategy,
     };
 
     client = new Redis(redisConfig);
@@ -39,13 +46,16 @@ const redisConnector = async (server: FastifyInstance): Promise<Redis> => {
     server.log.error(`Redis connection error (Main): ${error.message}`);
   });
 
+  subscriberClient.on('error', (error: Error) => {
+    server.log.error(`Redis connection error (Subscriber): ${error.message}`);
+  });
+
   try {
     await client.ping();
     await subscriberClient.ping();
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    server.log.error(`Redis ping failed: ${message}`);
-    process.exit(1);
+    server.log.warn(`Redis unavailable (${message}). Continuing in MongoDB fallback mode without cache/pubsub.`);
   }
 
   server.decorate('redisSubscriber', subscriberClient);
