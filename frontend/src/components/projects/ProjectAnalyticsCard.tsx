@@ -18,7 +18,10 @@ const ProjectAnalyticsCard: React.FC<ProjectAnalyticsCardProps> = ({ projectId }
   const [triggerRefresh, { isLoading: isRefreshing }] =
     useTriggerProjectAnalyticsRefreshMutation();
 
-  const analytics = (analyticsData as any)?.data || analyticsData;
+  const analytics =
+    (analyticsData as any)?.data?.analytics ||
+    (analyticsData as any)?.data ||
+    analyticsData;
 
   const handleRefresh = async () => {
     try {

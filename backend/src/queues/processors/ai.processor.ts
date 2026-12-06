@@ -123,8 +123,12 @@ export const aiProcessor = async (job: Job) => {
   }
 };
 
-const handleAnalyzeTask = async (data: any) => {
-  const { taskId, taskTitle, taskDescription } = data;
+const handleAnalyzeTask = async (data: {
+  taskId: string;
+  taskTitle: string;
+  taskDescription?: string;
+}) => {
+  const { taskId, taskTitle, taskDescription = '' } = data;
 
   console.log(`[AI WORKER] Starting analysis for Task ID: ${taskId}`);
 
@@ -136,7 +140,9 @@ const handleAnalyzeTask = async (data: any) => {
       contents: fullPrompt,
       config: {
         responseMimeType: 'application/json',
-        responseSchema: analysisSchema as any,
+        responseSchema: analysisSchema as NonNullable<
+          Parameters<typeof ai.models.generateContent>[0]['config']
+        >['responseSchema'],
       },
     });
 
@@ -176,8 +182,9 @@ const handleAnalyzeTask = async (data: any) => {
     await redisPublisher.publish(AI_ANALYSIS_CHANNEL, JSON.stringify(notificationData));
 
     return { status: 'AI analysis saved' };
-  } catch (error: any) {
-    console.error(`[AI WORKER] Error processing task ${taskId}: ${error.message}`);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`[AI WORKER] Error processing task ${taskId}: ${message}`);
     throw error;
   }
 };
@@ -197,7 +204,9 @@ const handlePersonalAnalytics = async (userId: string) => {
         ? Math.max(
             1,
             (new Date().getTime() -
-              new Date(Math.min(...createdAtDates.map((d: any) => new Date(d).getTime()))).getTime()) /
+              new Date(
+                Math.min(...createdAtDates.map((d: Date | string) => new Date(d).getTime()))
+              ).getTime()) /
               (1000 * 60 * 60 * 24)
           )
         : 1;
@@ -227,7 +236,9 @@ const handlePersonalAnalytics = async (userId: string) => {
           contents: analysisPrompt,
           config: {
             responseMimeType: 'application/json',
-            responseSchema: personalAnalyticsSchema as any,
+            responseSchema: personalAnalyticsSchema as NonNullable<
+              Parameters<typeof ai.models.generateContent>[0]['config']
+            >['responseSchema'],
           },
         });
 
@@ -237,8 +248,9 @@ const handlePersonalAnalytics = async (userId: string) => {
           aiSummary = parsed.summary || aiSummary;
           aiPriorityBreakdown = parsed.priorityBreakdown || aiPriorityBreakdown;
         }
-      } catch (aiError: any) {
-        console.warn(`[AI WORKER] AI failed, using fallback:`, aiError.message);
+      } catch (aiError: unknown) {
+        const message = aiError instanceof Error ? aiError.message : String(aiError);
+        console.warn(`[AI WORKER] AI failed, using fallback:`, message);
       }
     }
 
@@ -254,7 +266,7 @@ const handlePersonalAnalytics = async (userId: string) => {
     });
 
     console.log(`[AI WORKER] Personal analytics saved for User: ${userId}`);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error(`[AI WORKER] Critical error for User ${userId}:`, error);
     throw error;
   }
@@ -275,7 +287,9 @@ const handleProjectAnalytics = async (userId: string, projectId: string) => {
         ? Math.max(
             1,
             (new Date().getTime() -
-              new Date(Math.min(...createdAtDates.map((d: any) => new Date(d).getTime()))).getTime()) /
+              new Date(
+                Math.min(...createdAtDates.map((d: Date | string) => new Date(d).getTime()))
+              ).getTime()) /
               (1000 * 60 * 60 * 24)
           )
         : 1;
@@ -285,14 +299,6 @@ const handleProjectAnalytics = async (userId: string, projectId: string) => {
     let bottlenecks = [];
 
     if (rawTasks.length > 0) {
-      const dataSummary = rawTasks.map((t) => ({
-        title: t.title,
-        status: t.status,
-        priority: t.priority,
-        assignedTo: t.assignedTo?.toString(),
-        tags: t.tags,
-      }));
-
       const analysisPrompt = `
         Project has ${rawTasks.length} tasks. Analyze health and bottlenecks.
         Return JSON with healthSummary (1 sentence) and bottlenecks (array of issues).
@@ -304,7 +310,9 @@ const handleProjectAnalytics = async (userId: string, projectId: string) => {
           contents: analysisPrompt,
           config: {
             responseMimeType: 'application/json',
-            responseSchema: projectAnalyticsSchema as any,
+            responseSchema: projectAnalyticsSchema as NonNullable<
+              Parameters<typeof ai.models.generateContent>[0]['config']
+            >['responseSchema'],
           },
         });
 
@@ -314,8 +322,9 @@ const handleProjectAnalytics = async (userId: string, projectId: string) => {
           healthSummary = parsed?.healthSummary || healthSummary;
           bottlenecks = parsed?.bottlenecks || [];
         }
-      } catch (aiError: any) {
-        console.warn(`[AI WORKER] Project AI failed:`, aiError.message);
+      } catch (aiError: unknown) {
+        const message = aiError instanceof Error ? aiError.message : String(aiError);
+        console.warn(`[AI WORKER] Project AI failed:`, message);
       }
     }
 
@@ -331,7 +340,7 @@ const handleProjectAnalytics = async (userId: string, projectId: string) => {
     });
 
     console.log(`[AI WORKER] Project analytics saved for Project: ${projectId}`);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error(`[AI WORKER] Error for Project ${projectId}:`, error);
     throw error;
   }

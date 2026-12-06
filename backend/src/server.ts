@@ -1,3 +1,10 @@
+import dns from 'dns';
+import net from 'net';
+dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') {
+  net.setDefaultAutoSelectFamily(false);
+}
+
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import dotenv from 'dotenv';
 import fastifyCors from '@fastify/cors';
@@ -9,6 +16,7 @@ import databaseConnector from './config/db';
 import { redisConnector } from './plugins/redis.plugin';
 import socketioPlugin from './plugins/socketio.plugin';
 import { sanitizeObject } from './utils/sanitize';
+import { corsOriginHandler } from './utils/cors';
 import { zodSchemaPlugin } from 'fastify-zod-schema';
 import googleOauthPlugin from './plugins/googleOauth.plugin';
 import fastifyMultipart from '@fastify/multipart';
@@ -27,7 +35,7 @@ const server = Fastify({
   logger: true,
 });
 
-server.setErrorHandler((error: any, _request, reply) => {
+server.setErrorHandler((error: unknown, _request, reply) => {
   if (error instanceof CustomError) {
     return reply.status(error.statusCode).send({
       status: error.status,
@@ -51,9 +59,9 @@ server.register(fastifyHelmet);
 
 // CORS: Configure Cross-Origin Resource Sharing
 server.register(fastifyCors, {
-  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  origin: corsOriginHandler,
   credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
 });
 
 // Performance/Security: Rate Limiting
@@ -83,7 +91,7 @@ server.addHook('preHandler', async (request: FastifyRequest) => {
 // Add customResponse utility to reply object for easy access in routes
 server.decorateReply(
   'customResponse',
-  function (this: FastifyReply, statusCode: number, message: string, data: any = {}) {
+  function (this: FastifyReply, statusCode: number, message: string, data: unknown = {}) {
     return this.status(statusCode).send({
       status: 'success',
       statusCode,
@@ -110,7 +118,7 @@ server.register(googleOauthPlugin, {
 server.register(socketioPlugin);
 
 server.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
-  const query = request.query as any;
+  const query = request.query as Record<string, unknown> | undefined;
   if (query?.error === 'true') {
     throw CustomError.BadRequest('Simulated Bad Request Test.');
   }
@@ -121,13 +129,13 @@ server.get('/', async (request: FastifyRequest, reply: FastifyReply) => {
 });
 
 // Register routes
-server.register(authRoutes, { prefix: '/api/v1/auth' });
-server.register(userRoutes, { prefix: '/api/v1/users' });
-server.register(taskRoutes, { prefix: '/api/v1/tasks' });
-server.register(projectRoutes, { prefix: '/api/v1/projects' });
-server.register(commentRoutes, { prefix: '/api/v1/comments' });
-server.register(analyticsRoutes, { prefix: '/api/v1/analytics' });
-server.register(teamMemberRoutes, { prefix: '/api/v1/team-members' });
+server.register(authRoutes, { prefix: '/api/v2/auth' });
+server.register(userRoutes, { prefix: '/api/v2/users' });
+server.register(taskRoutes, { prefix: '/api/v2/tasks' });
+server.register(projectRoutes, { prefix: '/api/v2/projects' });
+server.register(commentRoutes, { prefix: '/api/v2/comments' });
+server.register(analyticsRoutes, { prefix: '/api/v2/analytics' });
+server.register(teamMemberRoutes, { prefix: '/api/v2/team-members' });
 
 // Health check endpoint for deployment platforms
 server.get('/health', async () => {

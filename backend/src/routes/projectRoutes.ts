@@ -10,6 +10,7 @@ import {
   addMember,
   updateMemberRole,
   removeMember,
+  leaveProject,
   getProjectMembers,
 } from '../controllers/memberController';
 import { verifyJWT } from '../middleware/authMiddleware';
@@ -80,6 +81,7 @@ const projectRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _options
     updateMemberRole
   );
 
+  fastify.delete('/:projectId/members/leave', leaveProject);
   fastify.delete('/:projectId/members/:memberId', removeMember);
 
   done();

@@ -1,75 +1,96 @@
-import React from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ChevronLeft, TrendingUp, Loader2, Info } from 'lucide-react';
-import { useGetProjectAnalyticsQuery } from '@/features/analytics/analyticsApi';
-import PageMeta from '@/components/common/PageMeta';
+import React from "react";
+import { useParams, Link } from "react-router-dom";
+import { ChevronLeft, TrendingUp, Loader2, Info } from "lucide-react";
+import { useGetProjectAnalyticsQuery } from "@/features/analytics/analyticsApi";
+import PageMeta from "@/components/common/PageMeta";
 
 const ProjectAnalyticsPage: React.FC = () => {
-  const { projectId } = useParams<{ projectId: string }>(); 
-  
-  const { data, isLoading, isError, error } = useGetProjectAnalyticsQuery(projectId!);
+  const { projectId } = useParams<{ projectId: string }>();
+
+  const { data, isLoading, isError, error } = useGetProjectAnalyticsQuery(
+    projectId!,
+  );
 
   const analytics = (data as any)?.data?.analytics;
   const projectName = analytics?.projectName || `Project ${projectId}`;
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-[calc(100vh-100px)]">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+      <div className="flex h-[calc(100vh-160px)] items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-brand-500" />
       </div>
     );
   }
 
   if (isError || !analytics) {
-    const message = (error as any)?.data?.message || 'Could not load detailed project analysis.';
+    const message =
+      (error as any)?.data?.message ||
+      "Could not load detailed project analysis.";
     return (
-      <div className="p-6 text-red-500 bg-red-50 dark:bg-red-500/10 rounded-xl flex items-center border border-red-200 dark:border-red-500/30">
-        <Info className="w-5 h-5 mr-2" /> Error: {message}
+      <div className="flex items-center rounded-xl border border-error-200 bg-error-50/70 p-5 text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
+        <Info className="mr-3 size-5 shrink-0" />
+        <span className="text-theme-sm font-medium">{message}</span>
       </div>
     );
   }
 
-  const completionRate = analytics.completionRate ? (analytics.completionRate * 100).toFixed(1) : '0.0';
-  const averageTime = analytics.averageCompletionTime || 'N/A';
+  const completionRate = analytics.completionRate
+    ? (analytics.completionRate * 100).toFixed(1)
+    : "0.0";
+  const averageTime = analytics.averageCompletionTime || "N/A";
   const totalTasks = analytics.totalTasks || 0;
 
   return (
     <>
-      <PageMeta title={`${projectName} Analytics | Task Management`} description="Deep-dive insights into project health" />
-      <div className="mb-8">
-        <Link to={`/projects/${projectId}`} className="inline-flex items-center text-brand-600 dark:text-brand-400 font-semibold hover:underline mb-4 transition-all">
-          <ChevronLeft className="w-4 h-4 mr-1" /> Back to Project Hub
+      <PageMeta
+        title={`${projectName} Analytics | Taskora`}
+        description="Deep-dive insights into project health"
+      />
+
+      <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+        <Link
+          to={`/projects/${projectId}`}
+          className="mb-3 inline-flex items-center text-theme-xs font-semibold text-brand-500 hover:text-brand-600 sm:text-theme-sm"
+        >
+          <ChevronLeft className="mr-1 size-4" /> Back to Project
         </Link>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-white/90 flex items-center gap-3">
-          <TrendingUp className="w-8 h-8 text-brand-500" /> 
+        <h1 className="flex items-center gap-2.5 text-xl font-bold text-gray-800 sm:text-2xl dark:text-white/90">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/10">
+            <TrendingUp className="size-5" />
+          </span>
           {projectName} Analytics
         </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-2 font-medium">
-          Deep-dive insights into project health, performance, and bottlenecks.
+        <p className="mt-1 text-theme-xs text-gray-500 sm:text-theme-sm dark:text-gray-400">
+          Deep-dive insights into project health, performance metrics, and bottlenecks.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-white dark:bg-white/[0.03] rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 p-6">
-          <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Completion Rate</p>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{completionRate}%</p>
+      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3">
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+          <p className="text-theme-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            Completion Rate
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-gray-800 sm:text-3xl dark:text-white/90">
+            {completionRate}%
+          </p>
         </div>
-        <div className="bg-white dark:bg-white/[0.03] rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 p-6">
-          <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total Tasks</p>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{totalTasks}</p>
-        </div>
-        <div className="bg-white dark:bg-white/[0.03] rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800 p-6">
-          <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Avg. Time</p>
-          <p className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{averageTime}</p>
-        </div>
-      </div>
 
-      <div className="bg-white dark:bg-white/[0.03] p-8 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white/90 mb-6">
-          Task Flow Over Time
-        </h2>
-        <div className="h-64 flex items-center justify-center border-2 border-dashed border-gray-200 dark:border-gray-800 rounded-xl">
-           <p className="text-gray-500 font-medium">Chart visualization placeholder</p>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+          <p className="text-theme-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            Total Tasks
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-gray-800 sm:text-3xl dark:text-white/90">
+            {totalTasks}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+          <p className="text-theme-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
+            Average Completion Time
+          </p>
+          <p className="mt-1.5 text-2xl font-bold text-gray-800 sm:text-3xl dark:text-white/90">
+            {averageTime}
+          </p>
         </div>
       </div>
     </>

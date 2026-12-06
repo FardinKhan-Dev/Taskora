@@ -8,14 +8,14 @@ const redisConnector = async (server: FastifyInstance): Promise<Redis> => {
   let client: Redis;
   let subscriberClient: Redis;
 
-  if (process.env.REDIS_URL) {
+  if (process.env.DEV_REDIS_URL) {
     const redisOptions = {
       maxRetriesPerRequest: null,
       enableReadyCheck: false,
     };
 
-    client = new Redis(process.env.REDIS_URL, redisOptions);
-    subscriberClient = new Redis(process.env.REDIS_URL, redisOptions);
+    client = new Redis(process.env.DEV_REDIS_URL, redisOptions);
+    subscriberClient = new Redis(process.env.DEV_REDIS_URL, redisOptions);
   } else {
     const redisConfig = {
       host: process.env.REDIS_HOST || '127.0.0.1',
@@ -42,8 +42,9 @@ const redisConnector = async (server: FastifyInstance): Promise<Redis> => {
   try {
     await client.ping();
     await subscriberClient.ping();
-  } catch (error: any) {
-    server.log.error(`Redis ping failed: ${error?.message || error}`);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    server.log.error(`Redis ping failed: ${message}`);
     process.exit(1);
   }
 

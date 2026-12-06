@@ -1,5 +1,5 @@
 import { api } from '@/services/api';
-import { setCredentials } from '@/features/auth/authSlice';
+import { logout, setCredentials } from '@/features/auth/authSlice';
 import type { User } from '@/types';
 
 const USER_PROFILE_TAG = 'UserProfile' as const;
@@ -79,6 +79,22 @@ export const userApi = api.injectEndpoints({
         }
       },
     }),
+
+    deleteAccount: builder.mutation<unknown, void>({
+      query: () => ({
+        url: 'users/delete-account',
+        method: 'DELETE',
+        credentials: 'include',
+      }),
+      async onQueryStarted(_arg, { dispatch, queryFulfilled }) {
+        try {
+          await queryFulfilled;
+          dispatch(logout());
+        } catch (error) {
+          console.error('Failed to delete account', error);
+        }
+      },
+    }),
   }),
 });
 
@@ -86,4 +102,5 @@ export const {
   useGetUserProfileQuery,
   useUpdateUserProfileMutation,
   useUploadUserAvatarMutation,
+  useDeleteAccountMutation,
 } = userApi;

@@ -5,7 +5,7 @@ export const reminderProcessor = async (job: Job) => {
   const { name, data } = job;
 
   switch (name) {
-    case 'sendTaskReminder':
+    case 'sendTaskReminder': {
       console.log(`[REMINDER WORKER] Task ID ${data.taskId} is now due. Triggering notifications.`);
 
       const recipientId = data.recipientId;
@@ -17,6 +17,7 @@ export const reminderProcessor = async (job: Job) => {
       });
 
       return { status: 'Reminder processed and notification queued.' };
+    }
 
     default:
       throw new Error(`Unknown job name in scheduledQueue: ${name}`);

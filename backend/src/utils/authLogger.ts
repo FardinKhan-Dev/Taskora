@@ -10,10 +10,11 @@ export const logAuthDecision = (
   granted: boolean,
   reason = ''
 ): void => {
+  const reqUser = request.user as { email?: string; _id?: { toString(): string } } | undefined;
   const log = {
     timestamp: new Date().toISOString(),
-    user: (request.user as any)?.email || 'unknown',
-    userId: (request.user as any)?._id?.toString() || 'unknown',
+    user: reqUser?.email || 'unknown',
+    userId: reqUser?._id?.toString() || 'unknown',
     action,
     resource,
     granted,
@@ -70,10 +71,11 @@ export const logLoginSuccess = (
  * Log logout
  */
 export const logLogout = (request: FastifyRequest): void => {
+  const reqUser = request.user as { email?: string; _id?: { toString(): string } } | undefined;
   const log = {
     timestamp: new Date().toISOString(),
-    userId: (request.user as any)?._id?.toString(),
-    email: (request.user as any)?.email,
+    userId: reqUser?._id?.toString(),
+    email: reqUser?.email,
     ip: request.ip,
   };
 

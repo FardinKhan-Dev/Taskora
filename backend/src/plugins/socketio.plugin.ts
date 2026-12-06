@@ -2,6 +2,7 @@ import { Server as SocketIOServer, type Socket } from 'socket.io';
 import fp from 'fastify-plugin';
 import cookie from 'cookie';
 import { verifyToken, ACCESS_COOKIE_NAME } from '../services/jwtService';
+import { corsOriginHandler } from '../utils/cors';
 import dotenv from 'dotenv';
 import type { FastifyInstance } from 'fastify';
 
@@ -12,13 +13,13 @@ const AI_ANALYSIS_CHANNEL = 'AI_ANALYSIS_CHANNEL';
 let ioInstance: SocketIOServer | undefined;
 
 interface AuthenticatedSocket extends Socket {
-  user?: any;
+  user?: { id?: string; [key: string]: unknown };
 }
 
-const socketioPlugin = async (fastify: FastifyInstance, _options: any) => {
+const socketioPlugin = async (fastify: FastifyInstance, _options: Record<string, unknown>) => {
   const io = new SocketIOServer(fastify.server, {
     cors: {
-      origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+      origin: corsOriginHandler,
       methods: ['GET', 'POST'],
       credentials: true,
     },
@@ -40,12 +41,13 @@ const socketioPlugin = async (fastify: FastifyInstance, _options: any) => {
         return next(new Error('Unauthorized'));
       }
 
-      const decoded = verifyToken(token, 'access');
+      const decoded = verifyToken(token, 'access') as { id?: string; [key: string]: unknown };
       socket.user = decoded;
       console.log(`✅ Socket authenticated: User ${decoded.id}`);
       next();
-    } catch (err: any) {
-      console.error('❌ Socket auth failed:', err?.message || err);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error('❌ Socket auth failed:', message);
       next(new Error('Unauthorized'));
     }
   });
@@ -105,8 +107,9 @@ const socketioPlugin = async (fastify: FastifyInstance, _options: any) => {
           });
 
           fastify.log.info(`Broadcasted AI analysis for Task ${taskId} to User ${userId}.`);
-        } catch (error: any) {
-          fastify.log.error(`Error processing Redis message: ${error?.message || error}`);
+        } catch (error: unknown) {
+          const message = error instanceof Error ? error.message : String(error);
+          fastify.log.error(`Error processing Redis message: ${message}`);
         }
       }
     });
@@ -123,7 +126,12 @@ const socketioPlugin = async (fastify: FastifyInstance, _options: any) => {
 };
 
 export const getIoInstance = (): SocketIOServer => {
-  if (!ioInstance) throw new Error('Socket.IO not initialized yet.');
+  if (!ioInstance) {
+    if (process.env.NODE_ENV === 'test') {
+      return { to: () => ({ emit: () => {} }) } as unknown as SocketIOServer;
+    }
+    throw new Error('Socket.IO not initialized yet.');
+  }
   return ioInstance;
 };
 

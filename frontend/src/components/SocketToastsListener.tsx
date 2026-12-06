@@ -30,12 +30,14 @@ interface MemberJoinedPayload {
     user: User;
     project: { name: string };
   };
+  membersCount?: number;
   addedBy?: string;
 }
 
 interface MemberLeftPayload {
   projectId: string;
-  userId: string;
+  userId?: string;
+  membersCount?: number;
   removedBy?: string;
   member: {
     user: User;
@@ -82,20 +84,30 @@ export default function SocketToastsListener(): null {
   // Handle user added to project
   const handleProjectInvitation = useCallback((payload: unknown) => {
     const { project, member } = payload as ProjectInvitationPayload;
-    if (!member?.user) return;
+    if (!member?.user || !project?._id) return;
 
     dispatch(
       projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
         if (!draft?.data?.projects) return;
-        if (!draft.data.projects.some((p) => p._id === project._id)) {
-          draft.data.projects.push(project);
+        const existingIndex = draft.data.projects.findIndex(
+          (p) => p._id === project._id,
+        );
+        if (existingIndex === -1) {
+          draft.data.projects.push({
+            ...project,
+            membersCount: project.membersCount ?? 1,
+          } as Project & { membersCount?: number });
+        } else if (project.membersCount !== undefined) {
+          (draft.data.projects[existingIndex] as Project & { membersCount?: number }).membersCount =
+            project.membersCount;
         }
       }),
     );
     toast.success(
-      member.project.name
-        ? `🎉 You were added to "${member.project.name}"`
+      member.project?.name || project.name
+        ? `🎉 You were added to "${member.project?.name || project.name}"`
         : `🎉 You were added to a new project!`,
+      { id: `project-invite-${project._id}` },
     );
   }, [dispatch]);
 
@@ -129,19 +141,50 @@ export default function SocketToastsListener(): null {
 
   // Handle member joined
   const handleMemberJoined = useCallback((payload: unknown) => {
-    const { member, addedBy } = payload as MemberJoinedPayload;
+    const { projectId, member, membersCount, addedBy } =
+      payload as MemberJoinedPayload;
     if (!member?.user) return;
+
+    if (projectId && membersCount !== undefined) {
+      dispatch(
+        projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
+          const target = draft?.data?.projects?.find((p) => p._id === projectId);
+          if (target) {
+            (target as Project & { membersCount?: number }).membersCount =
+              membersCount;
+          }
+        }),
+      );
+    }
+
     if (addedBy?.toString() === currentUserId?.toString()) return;
-    toast(`${member.user.name} joined${member.project.name ? ` "${member.project.name}"` : ''} 👋`);
-  }, [currentUserId]);
+    toast(`${member.user.name} joined${member.project?.name ? ` "${member.project.name}"` : ''} 👋`, {
+      id: `member-joined-${projectId}-${member.user._id}`,
+    });
+  }, [currentUserId, dispatch]);
 
   // Handle member left
   const handleMemberLeft = useCallback((payload: unknown) => {
-    const { removedBy, member } = payload as MemberLeftPayload;
+    const { projectId, membersCount, removedBy, member } =
+      payload as MemberLeftPayload;
     if (!member) return;
+
+    if (projectId && membersCount !== undefined) {
+      dispatch(
+        projectsApi.util.updateQueryData('getProjects', undefined, (draft) => {
+          const target = draft?.data?.projects?.find((p) => p._id === projectId);
+          if (target) {
+            target.membersCount = membersCount;
+          }
+        }),
+      );
+    }
+
     if (removedBy?.toString() === currentUserId?.toString()) return;
-    toast(`👋 A member left from${member.project.name ? ` "${member.project.name}"` : ''}`);
-  }, [currentUserId]);
+    toast(`👋 A member left from${member.project?.name ? ` "${member.project.name}"` : ''}`, {
+      id: `member-left-${projectId}-${member.user?._id || 'user'}`,
+    });
+  }, [currentUserId, dispatch]);
 
   // Handle role changes
   const handleRoleChanged = useCallback((payload: unknown) => {
@@ -159,25 +202,15 @@ export default function SocketToastsListener(): null {
 
   // Register all socket listeners
   useEffect(() => {
-    if (!on) return;
-    const unsubs: Array<() => void> = [];
+    if (!isConnected || !on) return;
 
-    const registerListeners = () => {
-      unsubs.push(on('projectInvitation', handleProjectInvitation));
-      unsubs.push(on('memberRemoved', handleMemberRemoved));
-      unsubs.push(on('memberJoined', handleMemberJoined));
-      unsubs.push(on('memberLeft', handleMemberLeft));
-      unsubs.push(on('memberRoleChanged', handleRoleChanged));
-    };
-
-    if (isConnected) registerListeners();
-
-    const cleanupConnect = on('connect', () => {
-      unsubs.forEach((unsub) => unsub());
-      unsubs.length = 0;
-      registerListeners();
-    });
-    unsubs.push(cleanupConnect);
+    const unsubs = [
+      on('projectInvitation', handleProjectInvitation),
+      on('memberRemoved', handleMemberRemoved),
+      on('memberJoined', handleMemberJoined),
+      on('memberLeft', handleMemberLeft),
+      on('memberRoleChanged', handleRoleChanged),
+    ];
 
     return () => unsubs.forEach((unsub) => unsub());
   }, [

@@ -18,7 +18,7 @@ import {
 } from '../services/cacheService';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
-const checkProjectMember = async (projectId: string, userId: any) => {
+const checkProjectMember = async (projectId: string, userId: string | object) => {
   const member = await ProjectMember.findOne({
     project: projectId,
     user: userId,
@@ -37,7 +37,7 @@ export const getProjectMembers = async (request: FastifyRequest, reply: FastifyR
 
   await checkProjectMember(projectId, userId);
 
-  const cachedMembers = await getCache(cacheKey);
+  const cachedMembers = await getCache<unknown[]>(cacheKey);
   if (cachedMembers) {
     return customResponse(
       reply,
@@ -53,11 +53,14 @@ export const getProjectMembers = async (request: FastifyRequest, reply: FastifyR
     .populate('user', 'name email avatar')
     .select('user role status');
 
-  const memberList = members.map((m: any) => ({
-    id: m._id,
-    user: m.user.toJSON(),
-    role: m.role,
-  }));
+  const memberList = members.map((m) => {
+    const populatedUser = m.user as unknown as { toJSON: () => unknown };
+    return {
+      id: m._id,
+      user: populatedUser.toJSON(),
+      role: m.role,
+    };
+  });
 
   await setCache(cacheKey, memberList);
 
@@ -71,12 +74,16 @@ export const getProjectMembers = async (request: FastifyRequest, reply: FastifyR
 
 export const addMember = async (request: FastifyRequest, reply: FastifyReply) => {
   const { projectId } = request.params as { projectId: string };
-  const { memberUserId, email, role } = request.body as any;
+  const { memberUserId, email, role } = request.body as {
+    memberUserId?: string;
+    email?: string;
+    role: string;
+  };
   const requestorId = request.user._id;
 
   await checkProjectAdmin(projectId, requestorId);
 
-  let invitedUser: any;
+  let invitedUser: { _id: mongoose.Types.ObjectId } | null = null;
   if (memberUserId) {
     const memberId = new mongoose.Types.ObjectId(memberUserId);
     invitedUser = await User.findById(memberId);
@@ -116,20 +123,30 @@ export const addMember = async (request: FastifyRequest, reply: FastifyReply) =>
   await deleteCache(getProjectKey(projectId));
   await deleteCache(getProjectMembersListKey(projectId));
 
+  const membersCount = await ProjectMember.countDocuments({ project: projectId });
+  const projectPayload = member.project
+    ? { ...(member.project as unknown as { toJSON: () => Record<string, unknown> }).toJSON(), membersCount }
+    : { _id: projectId, membersCount };
+
   const io = getIoInstance();
   const projectRoom = `project:${projectId}`;
-  io.to(projectRoom).emit('memberJoined', { projectId, member, addedBy: requestorId });
+  io.to(projectRoom).emit('memberJoined', {
+    projectId,
+    member,
+    membersCount,
+    addedBy: requestorId,
+  });
 
   const targetRoom = member.user._id.toString();
   console.log(`🚀 Emitting 'projectInvitation' to user room: ${targetRoom}`);
-  io.to(targetRoom).emit('projectInvitation', { member, project: member.project });
+  io.to(targetRoom).emit('projectInvitation', { member, project: projectPayload });
 
   return customResponse(reply, 201, 'Member added successfully.', { member });
 };
 
 export const updateMemberRole = async (request: FastifyRequest, reply: FastifyReply) => {
   const { projectId, memberId } = request.params as { projectId: string; memberId: string };
-  const { role } = request.body as any;
+  const { role } = request.body as { role: 'Owner' | 'Admin' | 'Member' | 'Viewer' };
   const requestorId = request.user._id;
 
   await checkProjectAdmin(projectId, requestorId);
@@ -209,14 +226,70 @@ export const removeMember = async (request: FastifyRequest, reply: FastifyReply)
   await deleteCache(getProjectTasksListKey(projectId));
   await deleteCache(getProjectMembersListKey(projectId));
 
+  const membersCount = await ProjectMember.countDocuments({ project: projectId });
+
   const io = getIoInstance();
   const projectRoom = `project:${projectId}`;
 
-  io.to(projectRoom).emit('memberLeft', { projectId, member, removedBy: requestorId });
+  io.to(projectRoom).emit('memberLeft', {
+    projectId,
+    member,
+    membersCount,
+    removedBy: requestorId,
+  });
 
   const targetRoom = member.user._id.toString();
   console.log(`🚀 Emitting 'memberRemoved' to user room: ${targetRoom}`);
   io.to(targetRoom).emit('memberRemoved', { member, project: member.project });
 
   return customResponse(reply, 204, 'Member removed successfully.', null);
+};
+
+export const leaveProject = async (request: FastifyRequest, reply: FastifyReply) => {
+  const { projectId } = request.params as { projectId: string };
+  const userId = request.user._id;
+
+  const member = await ProjectMember.findOne({ project: projectId, user: userId });
+  if (!member) {
+    throw CustomError.NotFound('You are not a member of this project.');
+  }
+
+  const project = await Project.findById(projectId);
+  if (project && project.owner.equals(userId) && member.role === 'Owner') {
+    throw CustomError.Forbidden(
+      'Project owner cannot leave the project. Transfer ownership or delete the project instead.'
+    );
+  }
+
+  await member.populate('user', 'name');
+  await member.populate('project', 'name');
+
+  await ProjectMember.findByIdAndDelete(member._id);
+
+  await Task.updateMany(
+    {
+      project: projectId,
+      assignedTo: userId,
+    },
+    { $set: { assignedTo: null } }
+  );
+
+  await deleteCache(getUserProjectsKey(userId));
+  await deleteCache(getProjectKey(projectId));
+  await deleteCache(getProjectTasksListKey(projectId));
+  await deleteCache(getProjectMembersListKey(projectId));
+
+  const membersCount = await ProjectMember.countDocuments({ project: projectId });
+
+  const io = getIoInstance();
+  if (io) {
+    io.to(`project:${projectId}`).emit('memberLeft', {
+      projectId,
+      member,
+      membersCount,
+      removedBy: userId,
+    });
+  }
+
+  return customResponse(reply, 200, 'You have left the project.', {});
 };

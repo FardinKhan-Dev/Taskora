@@ -1,26 +1,24 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useGetProjectsQuery } from "@/features/projects/projectsApi";
 import ProjectCommentSection from "@/components/projects/ProjectCommentSection";
-import { Loader2, Users } from "lucide-react";
+import { Loader2, Users, ChevronLeft, MessageSquare } from "lucide-react";
+import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 import PageMeta from "@/components/common/PageMeta";
 
 const MessagePage: React.FC = () => {
-  const {
-    data: projectsData,
-    isLoading,
-    isError,
-  } = useGetProjectsQuery();
+  const { data: projectsData, isLoading, isError } = useGetProjectsQuery();
 
   const projects = projectsData?.data?.projects || [];
 
   const sortedProjects = useMemo(() => {
     return [...projects].sort(
-      (a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      (a: any, b: any) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
     );
   }, [projects]);
 
-  // Default: latest project
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [mobileView, setMobileView] = useState<"list" | "chat">("list");
 
   useEffect(() => {
     if (sortedProjects.length > 0 && !selectedProjectId) {
@@ -28,47 +26,86 @@ const MessagePage: React.FC = () => {
     }
   }, [sortedProjects, selectedProjectId]);
 
+  const activeProject = sortedProjects.find((p: any) => p._id === selectedProjectId);
+
+  const handleSelectProject = (id: string) => {
+    setSelectedProjectId(id);
+    setMobileView("chat");
+  };
+
   return (
     <>
-      <PageMeta title="Messages | Task Management" description="Team discussions and messages" />
-      
-      <div className="flex h-[calc(100vh-140px)] w-full overflow-hidden bg-white dark:bg-white/[0.02] rounded-2xl border border-gray-200 dark:border-gray-800 shadow-sm">
-        {/* LEFT SIDEBAR (ALWAYS VISIBLE) */}
-        <aside className="w-80 md:w-96 border-r border-gray-200 dark:border-gray-800 bg-gray-50/50 dark:bg-transparent overflow-y-auto p-4 md:p-6 flex flex-col">
-          <h3 className="text-gray-900 dark:text-white/90 font-bold mb-6 text-xl md:text-2xl">
-            Projects ({sortedProjects.length})
-          </h3>
+      <PageMeta
+        title="Messages | Taskora"
+        description="Team discussions and project messages"
+      />
+      <PageBreadcrumb pageTitle="Messages" />
+
+      <div className="flex h-[calc(100vh-200px)] min-h-[480px] w-full overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/3">
+        {/* LEFT SIDEBAR: Projects List */}
+        <aside
+          className={`${
+            mobileView === "chat" ? "hidden md:flex" : "flex"
+          } w-full md:w-80 shrink-0 flex-col border-r border-gray-200 bg-gray-50/50 p-4 sm:p-5 md:flex dark:border-gray-800 dark:bg-white/[0.02]`}
+        >
+          <div className="mb-4 flex items-center justify-between">
+            <h3 className="flex items-center gap-2 text-base font-bold text-gray-800 dark:text-white/90">
+              <MessageSquare className="size-4.5 text-brand-500" />
+              Discussions
+            </h3>
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-theme-xs font-semibold text-brand-500 dark:bg-brand-500/10">
+              {sortedProjects.length}
+            </span>
+          </div>
 
           {isLoading && (
             <div className="flex items-center justify-center py-10 text-brand-500">
-              <Loader2 className="w-6 h-6 animate-spin" />
+              <Loader2 className="size-5 animate-spin" />
             </div>
           )}
 
-          {isError && <p className="text-red-500 text-sm font-medium p-4 bg-red-50 dark:bg-red-500/10 rounded-xl">Failed to load projects.</p>}
+          {isError && (
+            <p className="rounded-xl border border-error-200 bg-error-50 p-3 text-theme-xs text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
+              Failed to load projects.
+            </p>
+          )}
 
-          <div className="space-y-2 flex-1 overflow-y-auto scrollbar-hide">
+          <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
             {sortedProjects.map((p: any) => {
               const active = p._id === selectedProjectId;
               return (
                 <button
                   key={p._id}
-                  className={`w-full flex items-center gap-4 p-3 rounded-xl transition-all
-                    ${active
-                      ? "bg-brand-500 text-white shadow-md"
-                      : "bg-transparent text-gray-700 dark:text-gray-300 hover:bg-gray-200/50 dark:hover:bg-white/[0.05]"
-                    }
-                  `}
-                  onClick={() => setSelectedProjectId(p._id)}
+                  type="button"
+                  onClick={() => handleSelectProject(p._id)}
+                  className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition ${
+                    active
+                      ? "bg-brand-500 text-white shadow-theme-xs"
+                      : "text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/5"
+                  }`}
                 >
-                  <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-bold shadow-inner ${active ? 'bg-white/20 text-white' : 'bg-brand-500 text-white'}`}>
-                    {p.name?.[0]?.toUpperCase()}
+                  <div
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : "bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-400"
+                    }`}
+                  >
+                    {p.name?.[0]?.toUpperCase() || "P"}
                   </div>
-                  <div className="flex flex-col items-start min-w-0">
-                    <span className="text-sm font-bold truncate w-full text-left">{p.name}</span>
-                    <div className={`flex items-center gap-1.5 mt-0.5 text-xs font-semibold ${active ? 'text-blue-100' : 'text-gray-500 dark:text-gray-400'}`}>
-                      <Users className="w-3.5 h-3.5" />
-                      <span>{p.membersCount || 0} members</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-theme-sm font-semibold">
+                      {p.name}
+                    </p>
+                    <div
+                      className={`flex items-center gap-1 text-[11px] font-medium ${
+                        active
+                          ? "text-white/80"
+                          : "text-gray-400 dark:text-gray-500"
+                      }`}
+                    >
+                      <Users className="size-3" />
+                      <span>{p.members?.length || p.membersCount || 1} members</span>
                     </div>
                   </div>
                 </button>
@@ -77,18 +114,43 @@ const MessagePage: React.FC = () => {
           </div>
         </aside>
 
-        {/* RIGHT SIDE (YOUR EXISTING COMMENT SECTION) */}
-        <div className="w-full flex-1 overflow-hidden min-h-0 bg-white dark:bg-transparent">
+        {/* RIGHT AREA: Chat / Discussions */}
+        <div
+          className={`${
+            mobileView === "list" ? "hidden md:flex" : "flex"
+          } min-w-0 flex-1 flex-col overflow-hidden p-4 sm:p-5 md:flex`}
+        >
+          {/* Mobile Back Header */}
+          <div className="mb-2 flex items-center justify-between border-b border-gray-100 pb-2 md:hidden dark:border-gray-800">
+            <button
+              type="button"
+              onClick={() => setMobileView("list")}
+              className="inline-flex items-center text-theme-xs font-semibold text-brand-500"
+            >
+              <ChevronLeft className="mr-0.5 size-4" /> All Projects
+            </button>
+            <span className="truncate text-xs font-semibold text-gray-700 dark:text-gray-200">
+              {activeProject?.name || "Discussions"}
+            </span>
+          </div>
+
+          <div className="flex-1 overflow-hidden">
             {selectedProjectId ? (
-              <ProjectCommentSection projectId={selectedProjectId} disableAutoScroll={false} />
+              <ProjectCommentSection
+                projectId={selectedProjectId}
+                disableAutoScroll={false}
+              />
             ) : (
-              <div className="h-full flex flex-col items-center justify-center text-gray-500 dark:text-gray-400">
-                <div className="w-16 h-16 mb-4 rounded-full bg-gray-100 dark:bg-white/[0.02] flex items-center justify-center">
-                  <Users className="w-8 h-8 text-gray-300 dark:text-gray-600" />
+              <div className="flex h-full flex-col items-center justify-center text-gray-400">
+                <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-gray-50 dark:bg-gray-800">
+                  <MessageSquare className="size-7 text-gray-300 dark:text-gray-600" />
                 </div>
-                <p className="font-medium">Select a project to view messages.</p>
+                <p className="text-theme-sm font-medium">
+                  Select a project from the left to join discussions.
+                </p>
               </div>
             )}
+          </div>
         </div>
       </div>
     </>

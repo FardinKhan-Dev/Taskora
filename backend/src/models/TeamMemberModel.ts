@@ -4,6 +4,7 @@ export interface ITeamMember extends Document {
   _id: mongoose.Types.ObjectId;
   owner: mongoose.Types.ObjectId;
   member: mongoose.Types.ObjectId;
+  status: 'pending' | 'accepted';
   uniqueIdentifier: string;
   createdAt: Date;
   updatedAt: Date;
@@ -20,6 +21,11 @@ const teamMemberSchema = new mongoose.Schema<ITeamMember>(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true,
+    },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted'],
+      default: 'pending',
     },
     uniqueIdentifier: {
       type: String,

@@ -1,384 +1,548 @@
 import { cn } from "@/utils";
-import { useState } from "react";
-import { Link } from "react-router";
+import { useState, useEffect, useCallback } from "react";
+import { Link, useNavigate } from "react-router";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
+import { useGetTasksQuery } from "@/features/tasks/tasksApi";
+import { useGetTeamInvitesQuery } from "@/features/team/teamApi";
+import { useAuth } from "@/hooks/useAuth";
+import useSocketEvents from "@/hooks/useSocketEvents";
+import {
+  Bell,
+  CheckCircle2,
+  AlertCircle,
+  Clock,
+  MessageSquare,
+  UserPlus,
+  X,
+} from "lucide-react";
+
+interface LiveNotification {
+  id: string;
+  title: string;
+  description: string;
+  type: "task" | "comment" | "member" | "alert";
+  time: string;
+  link?: string;
+  isRead: boolean;
+}
 
 export default function NotificationDropdown() {
   const [isOpen, setIsOpen] = useState(false);
-  const [notifying, setNotifying] = useState(true);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [liveNotifications, setLiveNotifications] = useState<LiveNotification[]>(
+    [],
+  );
 
-  const toggleDropdown = () => {
-    setIsOpen(!isOpen);
-  };
+  const { user } = useAuth();
+  const { data: tasksData } = useGetTasksQuery();
+  const { data: invitesData, refetch: refetchInvites } =
+    useGetTeamInvitesQuery();
+  const { on, isConnected } = useSocketEvents();
+  const navigate = useNavigate();
 
-  const closeDropdown = () => {
+  const tasks = (tasksData as any)?.data?.tasks || [];
+  const receivedInvites = invitesData?.data?.receivedInvites ?? [];
+
+  // Generate notifications from real tasks (e.g., due soon, blocked, urgent)
+  useEffect(() => {
+    if (!Array.isArray(tasks) || tasks.length === 0) return;
+
+    const taskNotifications: LiveNotification[] = [];
+
+    tasks.forEach((t: any) => {
+      if (t.status === "Blocked") {
+        taskNotifications.push({
+          id: `blocked-${t._id}`,
+          title: `Task Blocked: ${t.title}`,
+          description: "This task was marked as Blocked and requires attention.",
+          type: "alert",
+          time: t.updatedAt
+            ? new Date(t.updatedAt).toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })
+            : "Recently",
+          link: t.project ? `/projects/${t.project}` : "/tasks",
+          isRead: false,
+        });
+      } else if (t.priority === "Urgent" && t.status !== "Done") {
+        taskNotifications.push({
+          id: `urgent-${t._id}`,
+          title: `Urgent Priority: ${t.title}`,
+          description: `Due: ${
+            t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "No date set"
+          }`,
+          type: "task",
+          time: "Urgent",
+          link: t.project ? `/projects/${t.project}` : "/tasks",
+          isRead: false,
+        });
+      }
+    });
+
+    setLiveNotifications((prev) => {
+      // Merge task notifications with existing realtime socket notifications
+      const existingIds = new Set(prev.map((n) => n.id));
+      const newItems = taskNotifications.filter((n) => !existingIds.has(n.id));
+      const combined = [...newItems, ...prev].slice(0, 15);
+      return combined;
+    });
+  }, [tasks]);
+
+  // Update unread count
+  useEffect(() => {
+    const unread =
+      liveNotifications.filter((n) => !n.isRead).length +
+      receivedInvites.length;
+    setUnreadCount(unread);
+  }, [liveNotifications, receivedInvites.length]);
+
+  // Listen for real-time socket events
+  const handleTaskCreated = useCallback((newTask: any) => {
+    setLiveNotifications((prev) => [
+      {
+        id: `created-${newTask._id || Date.now()}`,
+        title: `New Task Created`,
+        description: `"${newTask.title}" was added.`,
+        type: "task",
+        time: "Just now",
+        link: newTask.project ? `/projects/${newTask.project}` : "/tasks",
+        isRead: false,
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const handleCommentCreated = useCallback((newComment: any) => {
+    setLiveNotifications((prev) => [
+      {
+        id: `comment-${newComment._id || Date.now()}`,
+        title: `New Message`,
+        description: `${newComment.user?.name || "Teammate"}: "${
+          newComment.content?.slice(0, 45) || ""
+        }..."`,
+        type: "comment",
+        time: "Just now",
+        link: newComment.project ? `/projects/${newComment.project}` : "/messages",
+        isRead: false,
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const handleMemberJoined = useCallback((data: any) => {
+    setLiveNotifications((prev) => [
+      {
+        id: `member-${Date.now()}`,
+        title: `New Team Member`,
+        description: `${
+          data.member?.user?.name || "A user"
+        } joined the project.`,
+        type: "member",
+        time: "Just now",
+        link: data.projectId ? `/projects/${data.projectId}` : "/team",
+        isRead: false,
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const handleTeamInvited = useCallback(
+    (payload: any) => {
+      void refetchInvites();
+      const isReceived = payload?.role === "received";
+      const inviterName = payload?.inviter?.name || "A teammate";
+      const inviteeName =
+        payload?.invitee?.name || payload?.invitee?.email || "a user";
+
+      setLiveNotifications((prev) => [
+        {
+          id: `team-invited-${payload?.inviteId || Date.now()}`,
+          title: isReceived ? "Team Invitation" : "Invitation Sent",
+          description: isReceived
+            ? `${inviterName} invited you to join their team.`
+            : `Invitation sent to ${inviteeName}.`,
+          type: "member",
+          time: "Just now",
+          link: "/team",
+          isRead: false,
+        },
+        ...prev,
+      ]);
+    },
+    [refetchInvites],
+  );
+
+  const handleTeamInviteAccepted = useCallback(
+    (payload: any) => {
+      void refetchInvites();
+      const ownerId = payload?.owner?._id;
+      const currentUserId = user?._id || (user as { id?: string } | null)?.id;
+      const isOwner = Boolean(ownerId && currentUserId && ownerId === currentUserId);
+      const memberName = payload?.member?.name || "A teammate";
+      const ownerName = payload?.owner?.name || "Team owner";
+
+      setLiveNotifications((prev) => [
+        {
+          id: `team-accepted-${payload?.inviteId || Date.now()}`,
+          title: "Team Invite Accepted",
+          description: isOwner
+            ? `${memberName} accepted your invitation and joined your team.`
+            : `You joined ${ownerName}'s team.`,
+          type: "member",
+          time: "Just now",
+          link: "/team",
+          isRead: false,
+        },
+        ...prev,
+      ]);
+    },
+    [refetchInvites, user],
+  );
+
+  const handleTeamInviteDeclined = useCallback(
+    (payload: any) => {
+      void refetchInvites();
+      const memberName = payload?.member?.name || "A user";
+      setLiveNotifications((prev) => [
+        {
+          id: `team-declined-${payload?.inviteId || Date.now()}`,
+          title: "Invitation Declined",
+          description: `${memberName} declined your team invitation.`,
+          type: "alert",
+          time: "Just now",
+          link: "/team",
+          isRead: false,
+        },
+        ...prev,
+      ]);
+    },
+    [refetchInvites],
+  );
+
+  const handleTeamInviteCancelled = useCallback(() => {
+    void refetchInvites();
+  }, [refetchInvites]);
+
+  const handleProjectInvitation = useCallback((payload: any) => {
+    const project = payload?.project;
+    if (!project?._id) return;
+    const notifId = `project-invite-${project._id}`;
+    setLiveNotifications((prev) => {
+      if (prev.some((n) => n.id === notifId)) return prev;
+      return [
+        {
+          id: notifId,
+          title: "Added to Project",
+          description: project.name
+            ? `You were added to "${project.name}".`
+            : "You were added to a new project.",
+          type: "member",
+          time: "Just now",
+          link: `/projects/${project._id}`,
+          isRead: false,
+        },
+        ...prev,
+      ];
+    });
+  }, []);
+
+  const handleMemberRemoved = useCallback((payload: any) => {
+    const projectName = payload?.member?.project?.name || payload?.project?.name;
+    setLiveNotifications((prev) => [
+      {
+        id: `project-removed-${payload?.project?._id || Date.now()}`,
+        title: "Removed from Project",
+        description: projectName
+          ? `You were removed from "${projectName}".`
+          : "You were removed from a project.",
+        type: "alert",
+        time: "Just now",
+        link: "/projects",
+        isRead: false,
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const handleTeamMemberRemoved = useCallback((payload: any) => {
+    const ownerName = payload?.owner?.name || "Team owner";
+    setLiveNotifications((prev) => [
+      {
+        id: `team-removed-${Date.now()}`,
+        title: "Removed from Team",
+        description: `You were removed from ${ownerName}'s team.`,
+        type: "alert",
+        time: "Just now",
+        link: "/team",
+        isRead: false,
+      },
+      ...prev,
+    ]);
+  }, []);
+
+  const handleTeamMemberLeft = useCallback(
+    (payload: any) => {
+      const currentUserId = user?._id || (user as { id?: string } | null)?.id;
+      const isOwner = payload?.ownerId && currentUserId === payload.ownerId;
+      if (!isOwner) return;
+
+      const memberName = payload?.member?.name || "A member";
+      setLiveNotifications((prev) => [
+        {
+          id: `team-left-${Date.now()}`,
+          title: "Member Left Team",
+          description: `${memberName} left your team.`,
+          type: "alert",
+          time: "Just now",
+          link: "/team",
+          isRead: false,
+        },
+        ...prev,
+      ]);
+    },
+    [user],
+  );
+
+  useEffect(() => {
+    if (!isConnected || !on) return;
+
+    const unsub1 = on("task:created", handleTaskCreated);
+    const unsub2 = on("comment:created", handleCommentCreated);
+    const unsub3 = on("memberJoined", handleMemberJoined);
+    const unsub4 = on("team:invited", handleTeamInvited);
+    const unsub5 = on("team:inviteAccepted", handleTeamInviteAccepted);
+    const unsub6 = on("team:inviteDeclined", handleTeamInviteDeclined);
+    const unsub7 = on("team:inviteCancelled", handleTeamInviteCancelled);
+    const unsub8 = on("projectInvitation", handleProjectInvitation);
+    const unsub9 = on("memberRemoved", handleMemberRemoved);
+    const unsub10 = on("team:memberRemoved", handleTeamMemberRemoved);
+    const unsub11 = on("team:memberLeft", handleTeamMemberLeft);
+
+    return () => {
+      unsub1();
+      unsub2();
+      unsub3();
+      unsub4();
+      unsub5();
+      unsub6();
+      unsub7();
+      unsub8();
+      unsub9();
+      unsub10();
+      unsub11();
+    };
+  }, [
+    isConnected,
+    on,
+    handleTaskCreated,
+    handleCommentCreated,
+    handleMemberJoined,
+    handleTeamInvited,
+    handleTeamInviteAccepted,
+    handleTeamInviteDeclined,
+    handleTeamInviteCancelled,
+    handleProjectInvitation,
+    handleMemberRemoved,
+    handleTeamMemberRemoved,
+    handleTeamMemberLeft,
+  ]);
+
+  const toggleDropdown = useCallback(() => {
+    setIsOpen((prev) => !prev);
+  }, []);
+
+  const closeDropdown = useCallback(() => {
     setIsOpen(false);
+  }, []);
+
+  const handleNotificationClick = (item: LiveNotification) => {
+    setLiveNotifications((prev) =>
+      prev.map((n) => (n.id === item.id ? { ...n, isRead: true } : n)),
+    );
+    closeDropdown();
+    if (item.link) {
+      navigate(item.link);
+    }
   };
 
-  const handleClick = () => {
-    toggleDropdown();
-    setNotifying(false);
+  const handleMarkAllRead = () => {
+    setLiveNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+  };
+
+  const getNotificationIcon = (type: LiveNotification["type"]) => {
+    switch (type) {
+      case "alert":
+        return <AlertCircle className="size-5 text-error-500" />;
+      case "comment":
+        return <MessageSquare className="size-5 text-brand-500" />;
+      case "member":
+        return <UserPlus className="size-5 text-success-500" />;
+      case "task":
+      default:
+        return <Clock className="size-5 text-warning-500" />;
+    }
   };
 
   return (
     <div className="relative">
       <button
-        className="dropdown-toggle relative flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
-        onClick={handleClick}
+        type="button"
+        className="dropdown-toggle relative flex h-9 w-9 sm:h-11 sm:w-11 cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+        onClick={toggleDropdown}
+        aria-label="Notifications"
       >
         <span
           className={cn(
-            "absolute inset-e-0 top-0.5 z-10 h-2 w-2 rounded-full bg-orange-400",
-            !notifying ? "hidden" : "flex",
+            "absolute right-0.5 top-0.5 z-10 h-2 w-2 rounded-full bg-brand-500",
+            unreadCount === 0 ? "hidden" : "flex",
           )}
         >
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-orange-400 opacity-75"></span>
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand-500 opacity-75"></span>
         </span>
-        <svg
-          className="fill-current"
-          width="20"
-          height="20"
-          viewBox="0 0 20 20"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            fillRule="evenodd"
-            clipRule="evenodd"
-            d="M10.75 2.29248C10.75 1.87827 10.4143 1.54248 10 1.54248C9.58583 1.54248 9.25004 1.87827 9.25004 2.29248V2.83613C6.08266 3.20733 3.62504 5.9004 3.62504 9.16748V14.4591H3.33337C2.91916 14.4591 2.58337 14.7949 2.58337 15.2091C2.58337 15.6234 2.91916 15.9591 3.33337 15.9591H4.37504H15.625H16.6667C17.0809 15.9591 17.4167 15.6234 17.4167 15.2091C17.4167 14.7949 17.0809 14.4591 16.6667 14.4591H16.375V9.16748C16.375 5.9004 13.9174 3.20733 10.75 2.83613V2.29248ZM14.875 14.4591V9.16748C14.875 6.47509 12.6924 4.29248 10 4.29248C7.30765 4.29248 5.12504 6.47509 5.12504 9.16748V14.4591H14.875ZM8.00004 17.7085C8.00004 18.1228 8.33583 18.4585 8.75004 18.4585H11.25C11.6643 18.4585 12 18.1228 12 17.7085C12 17.2943 11.6643 16.9585 11.25 16.9585H8.75004C8.33583 16.9585 8.00004 17.2943 8.00004 17.7085Z"
-            fill="currentColor"
-          />
-        </svg>
+        <Bell className="size-4 sm:size-5" />
       </button>
 
       <Dropdown
         isOpen={isOpen}
         onClose={closeDropdown}
-        className="absolute -inset-s-13.5 mt-4.25 flex h-120 w-87.5 flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg sm:w-90.25 xl:inset-s-auto xl:inset-e-0 dark:border-gray-800 dark:bg-gray-dark"
+        className="fixed inset-x-3 top-16 mt-1 flex max-h-[calc(100vh-5.5rem)] w-auto flex-col rounded-2xl border border-gray-200 bg-white p-3 shadow-theme-lg sm:absolute sm:inset-x-auto sm:top-auto sm:right-0 sm:mt-3 sm:max-h-[460px] sm:w-96 dark:border-gray-800 dark:bg-gray-900"
       >
-        <div className="mb-3 flex items-center justify-between border-b border-gray-100 pb-3 dark:border-gray-700">
-          <h5 className="text-lg font-semibold text-gray-800 dark:text-gray-200">
-            Notification
-          </h5>
-          <button
-            onClick={toggleDropdown}
-            className="text-gray-500 transition hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
-          >
-            <svg
-              className="fill-current"
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              xmlns="http://www.w3.org/2000/svg"
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-gray-100 pb-3 dark:border-gray-800">
+          <div className="flex items-center gap-2">
+            <h5 className="text-base font-bold text-gray-800 dark:text-white/90">
+              Notifications
+            </h5>
+            {unreadCount > 0 && (
+              <span className="rounded-full bg-brand-50 px-2 py-0.5 text-theme-xs font-semibold text-brand-500 dark:bg-brand-500/10">
+                {unreadCount} new
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={handleMarkAllRead}
+                className="text-theme-xs font-medium text-brand-500 hover:text-brand-600 dark:text-brand-400"
+              >
+                Mark all read
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={closeDropdown}
+              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              aria-label="Close notifications"
             >
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M6.21967 7.28131C5.92678 6.98841 5.92678 6.51354 6.21967 6.22065C6.51256 5.92775 6.98744 5.92775 7.28033 6.22065L11.999 10.9393L16.7176 6.22078C17.0105 5.92789 17.4854 5.92788 17.7782 6.22078C18.0711 6.51367 18.0711 6.98855 17.7782 7.28144L13.0597 12L17.7782 16.7186C18.0711 17.0115 18.0711 17.4863 17.7782 17.7792C17.4854 18.0721 17.0105 18.0721 16.7176 17.7792L11.999 13.0607L7.28033 17.7794C6.98744 18.0722 6.51256 18.0722 6.21967 17.7794C5.92678 17.4865 5.92678 17.0116 6.21967 16.7187L10.9384 12L6.21967 7.28131Z"
-                fill="currentColor"
-              />
-            </svg>
-          </button>
+              <X className="size-4" />
+            </button>
+          </div>
         </div>
 
-        <ul className="flex custom-scrollbar h-auto flex-col overflow-y-auto">
-          {/* Example notification items */}
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-02.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-success-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Terry Franci
+        {/* Notifications List */}
+        <ul className="custom-scrollbar flex flex-1 flex-col overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
+          {receivedInvites.map((invite) => {
+            const inviterName = invite.owner?.name || "Someone";
+            return (
+              <li key={`invite-${invite._id}`}>
+                <DropdownItem
+                  onItemClick={() => {
+                    closeDropdown();
+                    navigate("/team");
+                  }}
+                  className="flex cursor-pointer items-start gap-3 bg-brand-50/40 p-3 text-left transition hover:bg-brand-50/70 dark:bg-brand-500/10 dark:hover:bg-brand-500/15"
+                >
+                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 dark:bg-brand-500/20">
+                    <UserPlus className="size-5 text-brand-600 dark:text-brand-400" />
                   </span>
-                  <span> requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <h6 className="truncate text-theme-xs font-semibold text-gray-900 dark:text-white">
+                        Team Invitation
+                      </h6>
+                      <span className="shrink-0 text-[10px] font-medium text-brand-500">
+                        Pending
+                      </span>
+                    </span>
+                    <p className="line-clamp-2 text-theme-xs text-gray-600 dark:text-gray-300">
+                      {inviterName} invited you to join their team. Click to respond.
+                    </p>
                   </span>
-                </span>
+                  <span className="mt-2 size-2 shrink-0 rounded-full bg-brand-500" />
+                </DropdownItem>
+              </li>
+            );
+          })}
 
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>5 min ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-03.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-success-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Alena Franci
+          {receivedInvites.length === 0 && liveNotifications.length === 0 ? (
+            <div className="py-10 text-center text-gray-400">
+              <CheckCircle2 className="mx-auto mb-2 size-8 text-gray-300 dark:text-gray-600" />
+              <p className="text-theme-sm font-semibold text-gray-700 dark:text-gray-300">
+                All caught up!
+              </p>
+              <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+                No pending alerts or notifications.
+              </p>
+            </div>
+          ) : (
+            liveNotifications.map((n) => (
+              <li key={n.id}>
+                <DropdownItem
+                  onItemClick={() => handleNotificationClick(n)}
+                  className={`flex cursor-pointer items-start gap-3 p-3 text-left transition hover:bg-gray-50 dark:hover:bg-white/5 ${
+                    !n.isRead
+                      ? "bg-brand-50/30 dark:bg-brand-500/5"
+                      : "bg-transparent"
+                  }`}
+                >
+                  <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800">
+                    {getNotificationIcon(n.type)}
                   </span>
-                  <span>requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
+
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center justify-between gap-2">
+                      <h6
+                        className={`truncate text-theme-xs font-semibold ${
+                          !n.isRead
+                            ? "text-gray-900 dark:text-white"
+                            : "text-gray-700 dark:text-gray-300"
+                        }`}
+                      >
+                        {n.title}
+                      </h6>
+                      <span className="shrink-0 text-[10px] text-gray-400">
+                        {n.time}
+                      </span>
+                    </span>
+
+                    <p className="line-clamp-2 text-theme-xs text-gray-500 dark:text-gray-400">
+                      {n.description}
+                    </p>
                   </span>
-                </span>
 
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>8 min ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-04.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-success-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Jocelyn Kenter
-                  </span>
-                  <span> requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>15 min ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-              to="/"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-05.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-error-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Brandon Philips
-                  </span>
-                  <span>requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>1 hr ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-              onItemClick={closeDropdown}
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-02.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-success-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Terry Franci
-                  </span>
-                  <span> requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>5 min ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-03.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-success-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Alena Franci
-                  </span>
-                  <span> requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>8 min ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-04.jpg"
-                  alt="User"
-                  className="w-full overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-success-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Jocelyn Kenter
-                  </span>
-                  <span> requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>15 min ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-
-          <li>
-            <DropdownItem
-              onItemClick={closeDropdown}
-              className="flex gap-3 border-b border-gray-100 p-3 px-4.5 py-3 hover:bg-gray-100 dark:border-gray-800 dark:hover:bg-white/5"
-            >
-              <span className="relative z-1 block h-10 w-full max-w-10 rounded-full">
-                <img
-                  width={40}
-                  height={40}
-                  src="/images/user/user-05.jpg"
-                  alt="User"
-                  className="overflow-hidden rounded-full"
-                />
-                <span className="absolute inset-e-0 bottom-0 z-10 h-2.5 w-full max-w-2.5 rounded-full border-[1.5px] border-white bg-error-500 dark:border-gray-900"></span>
-              </span>
-
-              <span className="block">
-                <span className="mb-1.5 block space-x-1 text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Brandon Philips
-                  </span>
-                  <span>requests permission to change</span>
-                  <span className="font-medium text-gray-800 dark:text-white/90">
-                    Project - Nganter App
-                  </span>
-                </span>
-
-                <span className="flex items-center gap-2 text-theme-xs text-gray-500 dark:text-gray-400">
-                  <span>Project</span>
-                  <span className="h-1 w-1 rounded-full bg-gray-400"></span>
-                  <span>1 hr ago</span>
-                </span>
-              </span>
-            </DropdownItem>
-          </li>
-          {/* Add more items as needed */}
+                  {!n.isRead && (
+                    <span className="mt-2 size-2 shrink-0 rounded-full bg-brand-500" />
+                  )}
+                </DropdownItem>
+              </li>
+            ))
+          )}
         </ul>
-        <Link
-          to="/"
-          className="mt-3 block rounded-lg border border-gray-300 bg-white px-4 py-2 text-center text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
-        >
-          View All Notifications
-        </Link>
+
+        {/* Footer */}
+        <div className="border-t border-gray-100 pt-2 text-center dark:border-gray-800">
+          <Link
+            to="/tasks"
+            onClick={closeDropdown}
+            className="block rounded-lg py-1.5 text-center text-theme-xs font-medium text-brand-500 transition hover:text-brand-600 dark:text-brand-400"
+          >
+            View All Tasks & Activity →
+          </Link>
+        </div>
       </Dropdown>
     </div>
   );

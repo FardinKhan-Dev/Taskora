@@ -69,7 +69,7 @@ const authRoutes: FastifyPluginAsync = async (fastify: FastifyInstance) => {
 
   fastify.get('/google', async (request, reply) => {
     try {
-      const url = await (fastify as any).googleOAuth2.generateAuthorizationUri(request, reply);
+      const url = await fastify.googleOAuth2!.generateAuthorizationUri(request, reply);
       reply.redirect(url);
     } catch (err) {
       reply.log.error(err, 'OAuth authorization URI generation failed');

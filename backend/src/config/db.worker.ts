@@ -7,7 +7,7 @@ dotenv.config({ path: './.env' });
 const workerDbLogger = pino({ name: 'mongodb-worker', level: 'info' });
 
 export const connectWorkerDB = async (): Promise<void> => {
-  const MONGODB_URI = process.env.MONGODB_URI;
+  const MONGODB_URI = process.env.DEV_MONGODB_URI;
 
   if (!MONGODB_URI) {
     workerDbLogger.fatal('FATAL: MONGODB_URI is not defined in environment variables.');
@@ -19,8 +19,9 @@ export const connectWorkerDB = async (): Promise<void> => {
       serverSelectionTimeoutMS: 10000,
     });
     workerDbLogger.info('Worker successfully connected to MongoDB.');
-  } catch (error: any) {
-    workerDbLogger.error(`MongoDB connection error: ${error?.message || error}`);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    workerDbLogger.error(`MongoDB connection error: ${message}`);
     process.exit(1);
   }
 };

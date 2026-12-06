@@ -1,17 +1,22 @@
-import React, { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { Zap, X } from 'lucide-react';
-import { motion, type Variants } from 'framer-motion';
-import { zodResolver } from '@hookform/resolvers/zod';
-import toast from 'react-hot-toast';
-import { useCreateTaskMutation } from '../../features/tasks/tasksApi';
-import { useGetProjectMembersQuery } from '../../features/projects/projectsApi';
-import { createTaskSchema, type CreateTaskFormValues } from '../../utils/schemas/taskSchema';
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
-};
+import React, { useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import toast from "react-hot-toast";
+import { X, Zap } from "lucide-react";
+import {
+  FormModalFooter,
+  FormModalHeader,
+  MODAL_CARD_CLASS,
+  MODAL_INPUT_CLASS,
+  MODAL_LABEL_CLASS,
+} from "@/components/common/FormModalShell";
+import { useGetProjectMembersQuery } from "@/features/projects/projectsApi";
+import { useCreateTaskMutation } from "@/features/tasks/tasksApi";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  createTaskSchema,
+  type CreateTaskFormValues,
+} from "@/utils/schemas/taskSchema";
 
 export interface CreateTaskFormProps {
   onClose: () => void;
@@ -24,13 +29,20 @@ const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
   isProjectTask = false,
   projectId = null,
 }) => {
-  const [createTask, { isLoading: isCreating, isError, error }] = useCreateTaskMutation();
-  const { data: projectMembers } = useGetProjectMembersQuery(projectId || '', {
+  const [createTask, { isLoading: isCreating, isError, error }] =
+    useCreateTaskMutation();
+  const { data: projectMembers } = useGetProjectMembersQuery(projectId || "", {
     skip: !projectId,
   });
-  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [selectedMemberId, setSelectedMemberId] = useState("");
 
   const availableMembers = projectMembers?.data?.members || [];
+
+  const { user } = useAuth();
+  const defaultPriority =
+    ((user?.settings as { defaultTaskPriority?: string } | undefined)
+      ?.defaultTaskPriority as "Low" | "Medium" | "High" | undefined) ||
+    "Medium";
 
   const {
     register,
@@ -41,278 +53,243 @@ const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
   } = useForm<CreateTaskFormValues>({
     resolver: zodResolver(createTaskSchema),
     defaultValues: {
-      title: '',
-      description: '',
-      status: 'To Do',
-      priority: 'Medium',
-      category: '',
-      dueDate: '',
-      assignedTo: '',
+      title: "",
+      description: "",
+      status: "To Do",
+      priority: defaultPriority,
+      category: "",
+      dueDate: "",
+      assignedTo: "",
       tags: [],
     },
   });
 
-  const titleValue = watch('title') || '';
-  const descriptionValue = watch('description') || '';
-  const categoryValue = watch('category') || '';
+  const titleValue = watch("title") || "";
+  const descriptionValue = watch("description") || "";
+  const categoryValue = watch("category") || "";
 
   const onSubmit = async (data: CreateTaskFormValues) => {
     const rawTags = data.tags;
     const formattedTags: string[] = Array.isArray(rawTags)
       ? rawTags
-      : typeof rawTags === 'string'
+      : typeof rawTags === "string"
         ? rawTags
-            .split(',')
+            .split(",")
             .map((t) => t.trim())
             .filter(Boolean)
         : [];
 
-    const formattedData: any = {
+    const formattedData = {
       ...data,
       tags: formattedTags,
-      assignedTo: data.assignedTo === '' ? null : data.assignedTo,
+      assignedTo: data.assignedTo === "" ? null : data.assignedTo,
     };
 
     try {
-      await createTask({ projectId: projectId || undefined, data: formattedData }).unwrap();
+      await createTask({
+        projectId: projectId || undefined,
+        data: formattedData,
+      }).unwrap();
       toast.success(`Task "${data.title}" created and sent for AI analysis!`);
       onClose();
-    } catch (err: any) {
-      console.error('Failed in task creation:', err);
-      toast.error(err?.data?.message || 'Failed to create task');
+    } catch (err: unknown) {
+      const msg =
+        (err as { data?: { message?: string } })?.data?.message ||
+        "Failed to create task";
+      toast.error(msg);
     }
   };
 
   return (
-    <div className="w-full max-w-[900px] mx-auto bg-[#1a1a1a] rounded-2xl overflow-hidden">
-      {/* Header Section */}
-      <div className="px-6 pt-5 pb-4 border-b border-gray-800">
-        <h4 className="text-xl font-medium text-white mb-1">
-          {isProjectTask ? 'Create Project Task' : 'Create New Task'}
-        </h4>
-        <p className="text-sm text-gray-400">
-          Define your task and let AI generate intelligent subtasks for you.
-        </p>
-      </div>
+    <div className={`${MODAL_CARD_CLASS} max-w-[780px]`}>
+      <FormModalHeader
+        title={isProjectTask ? "Create Project Task" : "Create New Task"}
+        subtitle="Define your task and let AI generate intelligent subtasks for you."
+        onClose={onClose}
+      />
 
-      {/* Form Body */}
-      <motion.form
-        onSubmit={handleSubmit(onSubmit)}
-        className="px-6 py-5"
-        initial="hidden"
-        animate="visible"
-        variants={{
-          visible: {
-            transition: {
-              staggerChildren: 0.06,
-            },
-          },
-        }}
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-5 sm:px-6">
         <div className="space-y-4">
           {/* Task Title */}
-          <motion.div variants={itemVariants}>
-            <label className="block text-sm text-gray-300 mb-1.5">
-              Task Title <span className="text-red-500">*</span>
+          <div>
+            <label className={MODAL_LABEL_CLASS}>
+              Task Title <span className="text-error-500">*</span>
             </label>
             <div className="relative">
               <input
                 type="text"
                 placeholder="E.g., Finalize Q4 Budget Report"
                 maxLength={250}
-                {...register('title')}
-                className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-500 pr-10 text-sm"
+                {...register("title")}
+                className={`${MODAL_INPUT_CLASS} pr-10`}
               />
               {titleValue && (
                 <button
                   type="button"
-                  onClick={() => setValue('title', '')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300 bg-gray-600 rounded-full p-1"
+                  onClick={() => setValue("title", "")}
+                  aria-label="Clear title"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-gray-200 p-1 text-gray-500 transition hover:bg-gray-300 hover:text-gray-700 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="size-3" />
                 </button>
               )}
             </div>
-            {errors.title && <p className="text-xs text-red-500 mt-1">{errors.title.message}</p>}
-          </motion.div>
+            {errors.title && (
+              <p className="mt-1 text-theme-xs text-error-600 dark:text-error-500">
+                {errors.title.message}
+              </p>
+            )}
+          </div>
 
-          {/* Three Column Row: Status, Priority, Category */}
-          <div className="grid grid-cols-3 gap-3">
-            <motion.div variants={itemVariants}>
-              <label className="block text-sm text-gray-300 mb-1.5">Status</label>
-              <select
-                {...register('status')}
-                className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none text-sm"
-              >
+          {/* Status, Priority, Category */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className={MODAL_LABEL_CLASS}>Status</label>
+              <select {...register("status")} className={MODAL_INPUT_CLASS}>
                 <option value="To Do">To Do</option>
                 <option value="In Progress">In Progress</option>
-                <option value="Done">Done</option>
                 <option value="Review">Review</option>
+                <option value="Done">Done</option>
                 <option value="Blocked">Blocked</option>
               </select>
-            </motion.div>
+            </div>
 
-            <motion.div variants={itemVariants}>
-              <label className="block text-sm text-gray-300 mb-1.5">Priority</label>
-              <select
-                {...register('priority')}
-                className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none text-sm"
-              >
+            <div>
+              <label className={MODAL_LABEL_CLASS}>Priority</label>
+              <select {...register("priority")} className={MODAL_INPUT_CLASS}>
                 <option value="Low">Low</option>
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
                 <option value="Urgent">Urgent</option>
               </select>
-            </motion.div>
+            </div>
 
-            <motion.div variants={itemVariants}>
-              <label className="block text-sm text-gray-300 mb-1.5">Category</label>
+            <div>
+              <label className={MODAL_LABEL_CLASS}>Category</label>
               <div className="relative">
                 <input
                   type="text"
                   placeholder="E.g., Development"
-                  {...register('category')}
-                  className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-500 pr-10 text-sm"
+                  {...register("category")}
+                  className={`${MODAL_INPUT_CLASS} pr-10`}
                 />
                 {categoryValue && (
                   <button
                     type="button"
-                    onClick={() => setValue('category', '')}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-300 bg-gray-600 rounded-full p-1"
+                    onClick={() => setValue("category", "")}
+                    aria-label="Clear category"
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-gray-200 p-1 text-gray-500 transition hover:bg-gray-300 hover:text-gray-700 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                   >
-                    <X className="w-3 h-3" />
+                    <X className="size-3" />
                   </button>
                 )}
               </div>
-            </motion.div>
+            </div>
           </div>
 
-          {/* Two Column Row: Due Date and Assign To (conditional) */}
-          <div className="grid grid-cols-2 gap-3">
-            <motion.div variants={itemVariants}>
-              <label className="block text-sm text-gray-300 mb-1.5">
-                Due Date <span className="text-red-500">*</span>
+          {/* Due Date & Assign To / Tags */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className={MODAL_LABEL_CLASS}>
+                Due Date <span className="text-error-500">*</span>
               </label>
               <input
                 type="date"
-                {...register('dueDate')}
-                className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none text-sm"
+                {...register("dueDate")}
+                className={MODAL_INPUT_CLASS}
               />
               {errors.dueDate && (
-                <p className="text-xs text-red-500 mt-1">{errors.dueDate.message}</p>
+                <p className="mt-1 text-theme-xs text-error-600 dark:text-error-500">
+                  {errors.dueDate.message}
+                </p>
               )}
-            </motion.div>
+            </div>
 
             {isProjectTask ? (
-              <motion.div variants={itemVariants}>
-                <label className="block text-sm text-gray-300 mb-1.5">Assign To</label>
+              <div>
+                <label className={MODAL_LABEL_CLASS}>Assign To</label>
                 <select
                   value={selectedMemberId}
-                  {...register('assignedTo')}
-                  onChange={(e) => setSelectedMemberId(e.target.value)}
-                  className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-gray-600 focus:border-blue-500 focus:outline-none text-sm"
+                  {...register("assignedTo")}
+                  onChange={(e) => {
+                    setSelectedMemberId(e.target.value);
+                    setValue("assignedTo", e.target.value);
+                  }}
+                  className={MODAL_INPUT_CLASS}
                 >
                   <option value="">Select Member</option>
-                  {availableMembers.map((member: any) => (
+                  {availableMembers.map((member) => (
                     <option key={member.user._id} value={member.user._id}>
                       {member.user.name}
                     </option>
                   ))}
                 </select>
-              </motion.div>
+              </div>
             ) : (
-              <motion.div variants={itemVariants}>
-                <label className="block text-sm text-gray-300 mb-1.5">Tags</label>
+              <div>
+                <label className={MODAL_LABEL_CLASS}>Tags</label>
                 <input
                   type="text"
                   placeholder="urgent, backend, client-request"
-                  {...register('tags')}
-                  className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-500 text-sm"
+                  {...register("tags")}
+                  className={MODAL_INPUT_CLASS}
                 />
-              </motion.div>
+              </div>
             )}
           </div>
 
-          {/* Tags for Project Tasks */}
           {isProjectTask && (
-            <motion.div variants={itemVariants}>
-              <label className="block text-sm text-gray-300 mb-1.5">Tags</label>
+            <div>
+              <label className={MODAL_LABEL_CLASS}>Tags</label>
               <input
                 type="text"
                 placeholder="E.g., urgent, backend, client-request (comma-separated)"
-                {...register('tags')}
-                className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-500 text-sm"
+                {...register("tags")}
+                className={MODAL_INPUT_CLASS}
               />
-              <p className="text-xs text-gray-500 mt-1">Separate tags with commas</p>
-            </motion.div>
+              <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+                Separate tags with commas
+              </p>
+            </div>
           )}
 
-          {/* Description Field */}
-          <motion.div variants={itemVariants}>
-            <label className="block text-sm text-gray-300 mb-1.5">
-              Task Description <span className="text-red-500">*</span>
+          {/* Description */}
+          <div>
+            <label className={MODAL_LABEL_CLASS}>
+              Task Description <span className="text-error-500">*</span>
             </label>
-            <div className="relative">
-              <textarea
-                placeholder="Describe what needs to be done..."
-                maxLength={1000}
-                rows={3}
-                {...register('description')}
-                className="w-full px-3 py-2.5 bg-[#2a2a2a] text-white rounded-lg border border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-500 resize-none text-sm"
-              />
-            </div>
+            <textarea
+              placeholder="Describe what needs to be done..."
+              maxLength={1000}
+              rows={3}
+              {...register("description")}
+              className={`${MODAL_INPUT_CLASS} resize-none`}
+            />
             {errors.description && (
-              <p className="text-xs text-red-500 mt-1">{errors.description.message}</p>
+              <p className="mt-1 text-theme-xs text-error-600 dark:text-error-500">
+                {errors.description.message}
+              </p>
             )}
-          </motion.div>
+          </div>
         </div>
 
-        {/* Error Messages */}
         {isError && (
-          <div className="mt-3 space-y-1">
-            <p className="text-sm text-red-500">
-              Server Error: {(error as any)?.data?.message || 'Could not save task.'}
-            </p>
-          </div>
+          <p className="mt-3 text-theme-sm text-error-600 dark:text-error-500">
+            Server Error:{" "}
+            {(error as { data?: { message?: string } })?.data?.message ||
+              "Could not save task."}
+          </p>
         )}
 
-        {/* Divider */}
-        <div className="h-px bg-gray-800 my-4" />
-
-        {/* Bottom Section */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <p className="text-xs text-gray-500">
-            Title: <span className="text-gray-400">{titleValue.length}/250</span> • Description:{' '}
-            <span className="text-gray-400">{descriptionValue.length}/1000</span>
-          </p>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isCreating}
-              className="px-5 py-2 text-sm font-medium text-white bg-transparent border border-gray-600 rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={isCreating}
-              className="px-5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-            >
-              {isCreating ? (
-                'Creating...'
-              ) : (
-                <>
-                  <Zap className="w-4 h-4" />
-                  Create & Generate
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </motion.form>
+        <FormModalFooter
+          metaText={`Title: ${titleValue.length}/250 | Description: ${descriptionValue.length}/1000`}
+          onClose={onClose}
+          isSubmitting={isCreating}
+          submitLabel="Create & Generate"
+          submittingLabel="Creating..."
+          submitIcon={<Zap className="size-4" />}
+        />
+      </form>
     </div>
   );
 };

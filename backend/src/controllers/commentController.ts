@@ -12,7 +12,7 @@ import {
 } from '../services/cacheService';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
-const authorizeProjectAccess = async (projectId: string, userId: any) => {
+const authorizeProjectAccess = async (projectId: string, userId: string | object) => {
   const project = await Project.findById(projectId);
   if (!project) {
     throw CustomError.NotFound('Project not found.');
@@ -33,7 +33,7 @@ export const getProjectComments = async (request: FastifyRequest, reply: Fastify
 
   await authorizeProjectAccess(projectId, userId);
 
-  const cachedComments = await getCache(cacheKey);
+  const cachedComments = await getCache<unknown[]>(cacheKey);
   if (cachedComments) {
     return customResponse(
       reply,

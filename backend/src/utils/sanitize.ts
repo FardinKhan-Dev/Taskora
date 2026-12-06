@@ -19,10 +19,20 @@ export const sanitizeInput = (input: unknown, options: sanitizeHtml.IOptions = {
 /**
  * Sanitize object properties recursively
  */
-export const sanitizeObject = (obj: any, fieldsToSanitize: string[] = []): any => {
+export const sanitizeObject = <T>(obj: T, fieldsToSanitize: string[] = []): T => {
   if (!obj || typeof obj !== 'object') return obj;
 
-  const sanitized: any = Array.isArray(obj) ? [] : {};
+  if (Array.isArray(obj)) {
+    return obj.map((item) =>
+      typeof item === 'string'
+        ? sanitizeInput(item)
+        : typeof item === 'object' && item !== null
+          ? sanitizeObject(item, fieldsToSanitize)
+          : item
+    ) as unknown as T;
+  }
+
+  const sanitized: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(obj)) {
     if (typeof value === 'string') {
@@ -38,7 +48,7 @@ export const sanitizeObject = (obj: any, fieldsToSanitize: string[] = []): any =
     }
   }
 
-  return sanitized;
+  return sanitized as T;
 };
 
 /**

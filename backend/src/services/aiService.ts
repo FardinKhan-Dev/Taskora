@@ -45,14 +45,17 @@ const analyzeTaskDetails = async (
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
-        responseSchema: taskAnalysisSchema as any,
+        responseSchema: taskAnalysisSchema as NonNullable<
+          Parameters<typeof ai.models.generateContent>[0]['config']
+        >['responseSchema'],
       },
     });
 
     const jsonText = response.text?.trim() || '{}';
     return JSON.parse(jsonText);
-  } catch (error: any) {
-    console.error('Gemini AI Analysis Error:', error?.message || error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('Gemini AI Analysis Error:', message);
     throw new CustomError('Failed to analyze task details using AI.', 500);
   }
 };
@@ -77,14 +80,17 @@ const generateSubtasksForTask = async (
       contents: prompt,
       config: {
         responseMimeType: 'application/json',
-        responseSchema: subtasksGenSchema as any,
+        responseSchema: subtasksGenSchema as NonNullable<
+          Parameters<typeof ai.models.generateContent>[0]['config']
+        >['responseSchema'],
       },
     });
 
     const jsonText = response.text?.trim() || '{"subtasks":[]}';
     return JSON.parse(jsonText);
-  } catch (error: any) {
-    console.error('Gemini AI Subtask Generation Error:', error?.message || error);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('Gemini AI Subtask Generation Error:', message);
     throw new CustomError('Failed to generate subtasks using AI.', 500);
   }
 };

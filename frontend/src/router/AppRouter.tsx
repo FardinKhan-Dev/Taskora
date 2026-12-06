@@ -12,6 +12,7 @@ import AppLayout from '@/layout/AppLayout';
 // --- Lazy Imports ---
 const LazyDashboardPage = React.lazy(() => import('@/Pages/DashboardPage'));
 const LazyTasksPage = React.lazy(() => import('@/Pages/TasksPage'));
+const LazyKanbanPage = React.lazy(() => import('@/Pages/KanbanPage'));
 const LazyProjectsPage = React.lazy(() => import('@/Pages/ProjectsPage'));
 const LazyAnalyticsPage = React.lazy(() => import('@/Pages/AnalyticsPage'));
 const LazyProjectAnalyticsPage = React.lazy(() => import('@/Pages/ProjectAnalyticsPage'));
@@ -19,6 +20,8 @@ const LazyProjectDetailsPage = React.lazy(() => import('@/Pages/ProjectDetailsPa
 const LazyTeamPage = React.lazy(() => import('@/Pages/TeamPage'));
 const LazyMessagePage = React.lazy(() => import('@/Pages/MessagePage'));
 const LazyProfilePage = React.lazy(() => import('@/Pages/ProfilePage'));
+const LazySettingsPage = React.lazy(() => import('@/Pages/SettingsPage'));
+const LazySearchResultsPage = React.lazy(() => import('@/Pages/SearchResultsPage'));
 
 // --- Auth / Security Pages ---
 const LazyForgotPasswordPage = React.lazy(() => import('@/Pages/ForgotPasswordPage'));
@@ -41,6 +44,7 @@ const AppRouter: React.FC = () => {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<LazyDashboardPage />} />
           <Route path="/tasks" element={<LazyTasksPage />} />
+          <Route path="/tasks/kanban" element={<LazyKanbanPage />} />
           <Route path="/analytics" element={<LazyAnalyticsPage />} />
           <Route path="/team" element={<LazyTeamPage />} />
           <Route path="/messages" element={<LazyMessagePage />} />
@@ -48,6 +52,8 @@ const AppRouter: React.FC = () => {
           <Route path="/projects/:id" element={<LazyProjectDetailsPage />} />
           <Route path="/projects/:projectId/analytics" element={<LazyProjectAnalyticsPage />} />
           <Route path="/profile" element={<LazyProfilePage />} />
+          <Route path="/settings" element={<LazySettingsPage />} />
+          <Route path="/search" element={<LazySearchResultsPage />} />
         </Route>
       </Route>
 

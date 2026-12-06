@@ -19,12 +19,16 @@ export const getQueue = (name: string): Queue => {
   return queues[name];
 };
 
-export const addJob = async <T = any>(
+export const addJob = async <T = unknown>(
   queueName: string,
   jobName: string,
   data: T,
   opts?: JobsOptions
 ): Promise<Job<T>> => {
+  if (process.env.NODE_ENV === 'test') {
+    return { id: `test-${jobName}`, name: jobName, data } as unknown as Job<T>;
+  }
+
   const queue = getQueue(queueName);
 
   try {

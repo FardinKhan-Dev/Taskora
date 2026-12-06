@@ -5,7 +5,7 @@ FROM node:22-alpine AS builder
 
 WORKDIR /usr/src/app
 
-COPY package*.json tsconfig.json ./
+COPY package*.json tsconfig.json .env.example ./
 RUN npm ci
 
 COPY src ./src

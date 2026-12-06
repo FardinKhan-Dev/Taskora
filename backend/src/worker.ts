@@ -116,8 +116,9 @@ const shutdown = async () => {
     await connection.quit();
     workerLogger.info('All workers and Redis connection closed cleanly.');
     process.exit(0);
-  } catch (e: any) {
-    workerLogger.error({ error: e.message }, 'Error during graceful shutdown.');
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : String(e);
+    workerLogger.error({ error: message }, 'Error during graceful shutdown.');
     process.exit(1);
   }
 };

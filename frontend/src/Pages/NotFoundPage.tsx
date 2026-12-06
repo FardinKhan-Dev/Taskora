@@ -1,177 +1,152 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Home, Search, ArrowLeft, Sparkles, Moon, Sun, Monitor } from 'lucide-react';
-import PageMeta from '@/components/common/PageMeta';
+import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Home, Search, ArrowLeft, Moon, Sun, Monitor } from "lucide-react";
+import PageMeta from "@/components/common/PageMeta";
 
 const NotFoundPage: React.FC = () => {
   const navigate = useNavigate();
-  const [theme, setTheme] = useState('system');
+  const [theme, setTheme] = useState("system");
   const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     const applyTheme = () => {
-      if (theme === 'system') {
-        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (theme === "system") {
+        const systemPrefersDark = window.matchMedia(
+          "(prefers-color-scheme: dark)",
+        ).matches;
         setIsDark(systemPrefersDark);
       } else {
-        setIsDark(theme === 'dark');
+        setIsDark(theme === "dark");
       }
     };
 
     applyTheme();
 
-    if (theme === 'system') {
-      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    if (theme === "system") {
+      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
       const handler = () => applyTheme();
-      mediaQuery.addEventListener('change', handler);
-      return () => mediaQuery.removeEventListener('change', handler);
+      mediaQuery.addEventListener("change", handler);
+      return () => mediaQuery.removeEventListener("change", handler);
     }
   }, [theme]);
 
   return (
     <>
-      <PageMeta title="404 Not Found | Task Management" description="Page not found" />
-      <div className={`h-screen flex items-center justify-center transition-colors duration-500 overflow-hidden ${
-        isDark
-          ? 'bg-gray-900 text-gray-100'
-          : 'bg-slate-50 text-gray-900'
-      }`}>
-        {/* Animated Background Elements */}
-        <div className="fixed inset-0 pointer-events-none overflow-hidden">
-          <div className={`absolute top-20 -right-40 w-96 h-96 rounded-full blur-3xl opacity-20 animate-pulse ${
-            isDark ? 'bg-brand-600' : 'bg-brand-400'
-          }`}></div>
-          <div className={`absolute bottom-20 -left-40 w-96 h-96 rounded-full blur-3xl opacity-20 animate-pulse ${
-            isDark ? 'bg-purple-600' : 'bg-purple-400'
-          }`} style={{ animationDelay: '1s' }}></div>
-        </div>
-
-        {/* Content */}
-        <div className="relative z-10 max-w-3xl mx-auto px-6 text-center">
-          {/* Animated 404 */}
-          <div className="relative mb-8">
-            <h1 className="text-9xl md:text-[12rem] font-black bg-gradient-to-br from-brand-500 via-brand-600 to-purple-600 bg-clip-text text-transparent animate-pulse drop-shadow-sm" style={{ lineHeight: '1' }}>
+      <PageMeta
+        title="404 Not Found | Taskora"
+        description="Page not found"
+      />
+      <div
+        className={`flex min-h-screen items-center justify-center p-4 transition-colors duration-300 ${
+          isDark ? "bg-gray-950 text-white/90" : "bg-gray-50 text-gray-800"
+        }`}
+      >
+        <div className="relative z-10 mx-auto w-full max-w-2xl text-center">
+          {/* Big 404 Heading */}
+          <div className="mb-4">
+            <h1 className="text-8xl font-black tracking-tight text-brand-500 sm:text-9xl">
               404
             </h1>
-            <div className="absolute -top-4 left-1/2 -translate-x-1/2">
-              <Sparkles className={`w-12 h-12 animate-spin ${isDark ? 'text-brand-400' : 'text-brand-600'}`} style={{ animationDuration: '3s' }} />
-            </div>
           </div>
 
           {/* Message */}
-          <div className="space-y-6 mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold">
+          <div className="mb-8 space-y-2">
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
               Oops! Page Not Found
             </h2>
-            <p className={`text-lg md:text-xl font-medium leading-relaxed max-w-lg mx-auto ${
-              isDark ? 'text-gray-400' : 'text-gray-600'
-            }`}>
-              The page you're looking for seems to have wandered off.
-              Don't worry, let's get you back on track!
+            <p className="mx-auto max-w-md text-theme-sm text-gray-500 dark:text-gray-400">
+              The page you are looking for might have been removed, had its name
+              changed, or is temporarily unavailable.
             </p>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+          <div className="mb-10 flex flex-wrap items-center justify-center gap-3">
             <button
+              type="button"
               onClick={() => navigate(-1)}
-              className={`group px-8 py-4 rounded-xl font-bold border-2 hover:scale-105 transition-all duration-300 flex items-center space-x-2 shadow-sm ${
-                isDark
-                  ? 'bg-gray-800 text-brand-400 border-gray-700 hover:border-brand-500'
-                  : 'bg-white text-brand-600 border-brand-200 hover:border-brand-400'
-              }`}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-5 py-2.5 text-theme-sm font-medium text-gray-700 shadow-theme-xs transition hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-white/5"
             >
-              <ArrowLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" />
+              <ArrowLeft className="size-4" />
               <span>Go Back</span>
             </button>
 
             <button
-              onClick={() => navigate('/')}
-              className="group px-8 py-4 bg-brand-500 text-white rounded-xl font-bold shadow-md hover:shadow-lg hover:scale-105 transition-all duration-300 flex items-center space-x-2"
+              type="button"
+              onClick={() => navigate("/")}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-brand-500 px-5 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
             >
-              <Home className="w-5 h-5" />
-              <span>Go Home</span>
+              <Home className="size-4" />
+              <span>Go to Home</span>
             </button>
           </div>
 
-          {/* Popular Pages */}
-          <div className={`mt-16 p-8 rounded-2xl border backdrop-blur-sm ${
-            isDark
-              ? 'bg-gray-800/50 border-gray-700'
-              : 'bg-white/50 border-gray-200'
-          }`}>
-            <div className="flex items-center justify-center space-x-2 mb-6">
-              <Search className={`w-5 h-5 ${isDark ? 'text-brand-400' : 'text-brand-600'}`} />
-              <h3 className="text-lg font-bold">
-                Looking for something specific?
-              </h3>
+          {/* Popular Links Card */}
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+            <div className="mb-4 flex items-center justify-center gap-2 text-theme-sm font-semibold text-gray-700 dark:text-gray-300">
+              <Search className="size-4 text-brand-500" />
+              <span>Looking for something specific?</span>
             </div>
-            <div className="flex flex-wrap gap-3 justify-center">
+            <div className="flex flex-wrap justify-center gap-2">
               {[
-                { label: 'Dashboard', path: '/dashboard' },
-                { label: 'Tasks', path: '/tasks' },
-                { label: 'Projects', path: '/projects' },
-                { label: 'Analytics', path: '/analytics' },
-                { label: 'Team', path: '/team' }
+                { label: "Dashboard", path: "/dashboard" },
+                { label: "Tasks", path: "/tasks" },
+                { label: "Kanban", path: "/tasks/kanban" },
+                { label: "Projects", path: "/projects" },
+                { label: "Analytics", path: "/analytics" },
+                { label: "Team", path: "/team" },
               ].map((link) => (
                 <button
                   key={link.path}
+                  type="button"
                   onClick={() => navigate(link.path)}
-                  className={`px-5 py-2.5 rounded-xl font-semibold transition-all hover:scale-105 ${
-                    isDark
-                      ? 'bg-gray-800 text-gray-300 hover:bg-gray-700 hover:text-brand-400 border border-gray-700'
-                      : 'bg-white text-gray-700 hover:bg-gray-50 hover:text-brand-600 border border-gray-200'
-                  }`}
+                  className="cursor-pointer rounded-lg border border-gray-200 bg-gray-50 px-3.5 py-1.5 text-theme-xs font-medium text-gray-600 transition hover:border-brand-300 hover:bg-white hover:text-brand-500 dark:border-gray-800 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-white"
                 >
                   {link.label}
                 </button>
               ))}
             </div>
           </div>
-
-          {/* Fun Error Code */}
-          <p className={`mt-8 text-sm font-bold tracking-widest uppercase ${isDark ? 'text-gray-600' : 'text-gray-400'}`}>
-            Error Code: PAGE_NOT_FOUND_404
-          </p>
         </div>
 
-        {/* Theme Toggle */}
-        <div className="fixed bottom-8 right-8 z-50 flex items-center space-x-2">
-          <div className={`flex items-center space-x-1 p-1.5 rounded-full shadow-lg backdrop-blur-md border ${
-            isDark ? 'bg-gray-800/90 border-gray-700' : 'bg-white/90 border-gray-200'
-          }`}>
+        {/* Theme Toggle in 404 */}
+        <div className="fixed bottom-6 right-6 z-50">
+          <div className="flex items-center gap-1 rounded-full border border-gray-200 bg-white/90 p-1 shadow-theme-md backdrop-blur-md dark:border-gray-800 dark:bg-gray-900/90">
             <button
-              onClick={() => setTheme('light')}
-              className={`p-2.5 rounded-full transition-all ${
-                theme === 'light'
-                  ? 'bg-brand-500 text-white shadow-sm'
-                  : isDark ? 'text-gray-400 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'
+              type="button"
+              onClick={() => setTheme("light")}
+              className={`rounded-full p-2 transition ${
+                theme === "light"
+                  ? "bg-brand-500 text-white"
+                  : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
               }`}
               title="Light Mode"
             >
-              <Sun className="w-4 h-4" />
+              <Sun className="size-3.5" />
             </button>
             <button
-              onClick={() => setTheme('dark')}
-              className={`p-2.5 rounded-full transition-all ${
-                theme === 'dark'
-                  ? 'bg-brand-500 text-white shadow-sm'
-                  : isDark ? 'text-gray-400 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'
+              type="button"
+              onClick={() => setTheme("dark")}
+              className={`rounded-full p-2 transition ${
+                theme === "dark"
+                  ? "bg-brand-500 text-white"
+                  : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
               }`}
               title="Dark Mode"
             >
-              <Moon className="w-4 h-4" />
+              <Moon className="size-3.5" />
             </button>
             <button
-              onClick={() => setTheme('system')}
-              className={`p-2.5 rounded-full transition-all ${
-                theme === 'system'
-                  ? 'bg-brand-500 text-white shadow-sm'
-                  : isDark ? 'text-gray-400 hover:bg-gray-700' : 'text-gray-600 hover:bg-gray-100'
+              type="button"
+              onClick={() => setTheme("system")}
+              className={`rounded-full p-2 transition ${
+                theme === "system"
+                  ? "bg-brand-500 text-white"
+                  : "text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
               }`}
               title="System Default"
             >
-              <Monitor className="w-4 h-4" />
+              <Monitor className="size-3.5" />
             </button>
           </div>
         </div>

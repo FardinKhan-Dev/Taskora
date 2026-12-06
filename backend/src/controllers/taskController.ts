@@ -18,12 +18,18 @@ import dayjs from 'dayjs';
 import mongoose from 'mongoose';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
-const personalTaskFilter = (userId: any) => ({ owner: userId, project: null });
+const personalTaskFilter = (userId: string | mongoose.Types.ObjectId) => ({
+  owner: userId,
+  project: null,
+});
 
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
 
-const checkProjectMembership = async (projectId: string | mongoose.Types.ObjectId, userId: any) => {
+const checkProjectMembership = async (
+  projectId: string | mongoose.Types.ObjectId,
+  userId: string | mongoose.Types.ObjectId
+) => {
   const member = await ProjectMember.findOne({ project: projectId, user: userId });
   if (!member) {
     throw CustomError.Forbidden('Access denied. You are not a member of this project.');
@@ -31,7 +37,10 @@ const checkProjectMembership = async (projectId: string | mongoose.Types.ObjectI
   return member;
 };
 
-const getBaseTaskFilter = async (projectId: string | undefined, userId: any) => {
+const getBaseTaskFilter = async (
+  projectId: string | undefined,
+  userId: string | mongoose.Types.ObjectId
+) => {
   if (projectId) {
     await checkProjectMembership(projectId, userId);
     return { project: projectId };
@@ -48,16 +57,24 @@ export const getAllTasks = async (request: FastifyRequest, reply: FastifyReply) 
     priority,
     sort,
     search,
-    page = 1,
-    limit = DEFAULT_LIMIT,
-  } = (request.query as any) || {};
+    page = '1',
+    limit = String(DEFAULT_LIMIT),
+  } = (request.query as {
+    projectId?: string;
+    status?: string;
+    priority?: string;
+    sort?: string;
+    search?: string;
+    page?: string;
+    limit?: string;
+  }) || {};
 
-  const parsedLimit = Math.min(parseInt(limit, 10) || DEFAULT_LIMIT, MAX_LIMIT);
-  const parsedSkip = (Math.max(parseInt(page, 10) || 1, 1) - 1) * parsedLimit;
+  const parsedLimit = Math.min(parseInt(String(limit), 10) || DEFAULT_LIMIT, MAX_LIMIT);
+  const parsedSkip = (Math.max(parseInt(String(page), 10) || 1, 1) - 1) * parsedLimit;
 
   const baseFilter = await getBaseTaskFilter(projectId, userId);
 
-  const filter: any = { ...baseFilter };
+  const filter: Record<string, unknown> = { ...baseFilter };
   if (status) filter.status = status;
   if (priority) filter.priority = priority;
   if (search) {
@@ -79,7 +96,7 @@ export const getAllTasks = async (request: FastifyRequest, reply: FastifyReply) 
       cacheKey = getPersonalTasksKey(userId);
     }
 
-    const cachedTasks = await getCache(cacheKey);
+    const cachedTasks = await getCache<unknown[]>(cacheKey);
 
     if (cachedTasks) {
       return customResponse(
@@ -94,7 +111,7 @@ export const getAllTasks = async (request: FastifyRequest, reply: FastifyReply) 
     }
   }
 
-  const sortOptions: any = {};
+  const sortOptions: Record<string, 1 | -1> = {};
   if (sort === 'dueDate') sortOptions.dueDate = 1;
   else if (sort === '-dueDate') sortOptions.dueDate = -1;
   else sortOptions.createdAt = -1;
@@ -149,7 +166,7 @@ export const getUniquePersonalCategories = async (
 };
 
 export const getTask = async (request: FastifyRequest, reply: FastifyReply) => {
-  const taskId = (request.params as any).id;
+  const taskId = (request.params as { id: string }).id;
   const cacheKey = getTaskKey(taskId);
 
   const cachedTask = await getCache(cacheKey);
@@ -171,11 +188,12 @@ export const getTask = async (request: FastifyRequest, reply: FastifyReply) => {
 };
 
 export const createTask = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { projectId } = (request.params as any) || {};
+  const { projectId } = (request.params as { projectId?: string }) || {};
   const userId = request.user._id;
-  const { assignedTo, ...taskData } = (request.body as any) || {};
+  const { assignedTo, ...taskData } =
+    (request.body as Record<string, unknown> & { assignedTo?: string }) || {};
 
-  const newTaskData: any = {
+  const newTaskData: Record<string, unknown> = {
     ...taskData,
     owner: userId,
   };
@@ -228,12 +246,13 @@ export const createTask = async (request: FastifyRequest, reply: FastifyReply) =
 };
 
 export const updateTask = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { id: taskId } = (request.params as any) || {};
-  const { assignedTo, ...update } = (request.body as any) || {};
+  const { id: taskId } = (request.params as { id: string }) || {};
+  const { assignedTo, ...update } =
+    (request.body as Record<string, unknown> & { assignedTo?: string }) || {};
 
   const task = request.task;
 
-  const updatedData: any = {
+  const updatedData: Record<string, unknown> = {
     ...update,
   };
 
@@ -278,7 +297,7 @@ export const updateTask = async (request: FastifyRequest, reply: FastifyReply) =
 };
 
 export const deleteTask = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { id: taskId } = (request.params as any) || {};
+  const { id: taskId } = (request.params as { id: string }) || {};
   const task = request.task;
 
   const deletedTask = await Task.findByIdAndDelete(taskId);
@@ -307,14 +326,14 @@ const calculateReminderTime = (offsetString: string) => {
 
   if (isNaN(numValue) || numValue <= 0) return null;
 
-  const futureTime = dayjs().add(numValue, unit as any);
+  const futureTime = dayjs().add(numValue, unit as Parameters<dayjs.Dayjs['add']>[1]);
 
   return futureTime.toDate();
 };
 
 export const setTaskReminder = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { id: taskId } = (request.params as any) || {};
-  const { reminderOffset } = (request.body as any) || {};
+  const { id: taskId } = (request.params as { id: string }) || {};
+  const { reminderOffset } = (request.body as { reminderOffset: string }) || {};
 
   const newReminderAt = calculateReminderTime(reminderOffset);
   if (!newReminderAt) {
@@ -350,7 +369,7 @@ export const setTaskReminder = async (request: FastifyRequest, reply: FastifyRep
 };
 
 export const cancelTaskReminder = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { id: taskId } = (request.params as any) || {};
+  const { id: taskId } = (request.params as { id: string }) || {};
   const task = request.task;
 
   if (!task.reminderAt) {
@@ -371,7 +390,7 @@ export const cancelTaskReminder = async (request: FastifyRequest, reply: Fastify
 };
 
 export const generateSubtasks = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { id: taskId } = (request.params as any) || {};
+  const { id: taskId } = (request.params as { id: string }) || {};
   const userId = request.user._id;
 
   const task = await Task.findById(taskId);
@@ -426,8 +445,8 @@ export const generateSubtasks = async (request: FastifyRequest, reply: FastifyRe
 };
 
 export const updateSubtaskStatus = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { id: taskId, subtaskId } = (request.params as any) || {};
-  const { completed } = (request.body as any) || {};
+  const { id: taskId, subtaskId } = (request.params as { id: string; subtaskId: string }) || {};
+  const { completed } = (request.body as { completed: boolean }) || {};
   const userId = request.user._id;
 
   const task = await Task.findById(taskId);
@@ -441,7 +460,9 @@ export const updateSubtaskStatus = async (request: FastifyRequest, reply: Fastif
     }
   }
 
-  const subtask = (task.subtasks as any).id(subtaskId);
+  const subtask = (
+    task.subtasks as unknown as { id: (id: string) => { isCompleted: boolean } | null }
+  ).id(subtaskId);
   if (!subtask) throw CustomError.NotFound('Subtask not found.');
 
   subtask.isCompleted = completed;

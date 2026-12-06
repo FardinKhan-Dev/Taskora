@@ -7,7 +7,7 @@ export interface IAIInteraction extends Document {
   modelName: string;
   prompt: string;
   response: string;
-  usageMetadata?: Record<string, any>;
+  usageMetadata?: Record<string, unknown>;
   createdAt: Date;
   updatedAt: Date;
 }

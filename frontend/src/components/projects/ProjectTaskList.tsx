@@ -1,36 +1,57 @@
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
-import { useAppDispatch } from '@/hooks/useAppStore';
-import toast from 'react-hot-toast';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from "react";
+import { useAppDispatch } from "@/hooks/useAppStore";
+import toast from "react-hot-toast";
 import {
   Loader2,
   Trash2,
   CheckSquare,
-  Info,
   Plus,
   ClockIcon,
   AlertCircle,
   XCircle,
-  LoaderCircle,
   Clock,
   CheckCircle2,
   Edit,
-} from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Modal } from '../ui/reusableComponents/index';
-import { useGetTasksQuery, useDeleteTaskMutation, tasksApi } from '../../features/tasks/tasksApi';
-import { useAuth } from '../../hooks/useAuth';
-import useSocketEvents from '../../hooks/useSocketEvents';
-import useSocketSync from '../../hooks/useSocketSync';
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Modal } from "../ui/reusableComponents/index";
+import {
+  useGetTasksQuery,
+  useDeleteTaskMutation,
+  tasksApi,
+} from "../../features/tasks/tasksApi";
+import { useAuth } from "../../hooks/useAuth";
+import useSocketEvents from "../../hooks/useSocketEvents";
+import useSocketSync from "../../hooks/useSocketSync";
 
-const LazyCreateTaskForm = lazy(() => import('../tasks/CreateTaskForm'));
-const LazyEditTaskForm = lazy(() => import('../tasks/EditTaskForm'));
-const LazyTaskDetails = lazy(() => import('../tasks/TaskDetails'));
+const LazyCreateTaskForm = lazy(() => import("../tasks/CreateTaskForm"));
+const LazyEditTaskForm = lazy(() => import("../tasks/EditTaskForm"));
+const LazyTaskDetails = lazy(() => import("../tasks/TaskDetails"));
 
-const STATUS_CONFIG: Record<string, { icon: React.ElementType; color: string }> = {
-  'To Do': { icon: Clock, color: 'gray' },
-  'In Progress': { icon: AlertCircle, color: 'yellow' },
-  Done: { icon: CheckCircle2, color: 'green' },
-  Blocked: { icon: XCircle, color: 'red' },
+const STATUS_CONFIG: Record<
+  string,
+  { icon: React.ElementType; colorClass: string; bgClass: string }
+> = {
+  "To Do": {
+    icon: Clock,
+    colorClass: "text-gray-500 dark:text-gray-400",
+    bgClass: "bg-gray-100 dark:bg-gray-800",
+  },
+  "In Progress": {
+    icon: AlertCircle,
+    colorClass: "text-warning-500",
+    bgClass: "bg-warning-50 dark:bg-warning-500/10",
+  },
+  Done: {
+    icon: CheckCircle2,
+    colorClass: "text-success-500",
+    bgClass: "bg-success-50 dark:bg-success-500/10",
+  },
+  Blocked: {
+    icon: XCircle,
+    colorClass: "text-error-500",
+    bgClass: "bg-error-50 dark:bg-error-500/10",
+  },
 };
 
 export interface ProjectTaskListProps {
@@ -38,26 +59,32 @@ export interface ProjectTaskListProps {
 }
 
 const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
-  const { data: tasksData, isLoading, isError, refetch } = useGetTasksQuery({ projectId });
+  const {
+    data: tasksData,
+    isLoading,
+    refetch,
+  } = useGetTasksQuery({ projectId });
   const [deleteTask] = useDeleteTaskMutation();
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [selectedTask, setSelectedTask] = useState<any>(null);
   const [editingTask, setEditingTask] = useState<any>(null);
-  const [taskStatusFilter, setTaskStatusFilter] = useState('all');
+  const [taskStatusFilter, setTaskStatusFilter] = useState("all");
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isTaskDetailsOpen, setIsTaskDetailsOpen] = useState(false);
   const { on, emit, isConnected } = useSocketEvents();
   const dispatch = useAppDispatch();
-  const { markSynced, clearSynced, shouldRefetch } = useSocketSync('getTasks');
+  const { markSynced, clearSynced, shouldRefetch } = useSocketSync("getTasks");
   const tasks = (tasksData as any)?.data?.tasks || [];
 
   const { user } = useAuth();
   const currentUserId = user?._id;
 
   const filteredTasks =
-    taskStatusFilter === 'all' ? tasks : tasks.filter((t: any) => t.status === taskStatusFilter);
+    taskStatusFilter === "all"
+      ? tasks
+      : tasks.filter((t: any) => t.status === taskStatusFilter);
 
   const onTaskClick = (taskId: string) => {
     setSelectedTaskId(taskId);
@@ -67,11 +94,11 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
   const handleDeleteClick = async (taskId: string) => {
     try {
       await deleteTask(taskId).unwrap();
-      toast.success('Task deleted!');
+      toast.success("Task deleted!");
       clearSynced();
       setSelectedTask(null);
     } catch {
-      toast.error('Failed to delete task.');
+      toast.error("Failed to delete task.");
     }
   };
 
@@ -84,89 +111,106 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
 
       markSynced();
       dispatch(
-        tasksApi.util.updateQueryData('getTasks' as any, { projectId } as any, (draft: any) => {
-          if (!draft?.data?.tasks) return;
-          draft.data.tasks.unshift(newTask);
-        })
+        tasksApi.util.updateQueryData(
+          "getTasks" as any,
+          { projectId } as any,
+          (draft: any) => {
+            if (!draft?.data?.tasks) return;
+            draft.data.tasks.unshift(newTask);
+          },
+        ),
       );
-      toast.success(`A task has created and assigned to ${newTask.assignedTo?.name || 'team member'}.`);
+      toast.success(
+        `Task created and assigned to ${
+          newTask.assignedTo?.name || "team member"
+        }.`,
+      );
     },
-    [projectId, markSynced, dispatch, currentUserId]
+    [projectId, markSynced, dispatch, currentUserId],
   );
 
   const handleUpdateTask = useCallback(
     (updatedTask: any) => {
       if (updatedTask.project !== projectId?.toString()) return;
 
-      const ownerId = updatedTask.owner;
+      const ownerId = updatedTask.owner?._id || updatedTask.owner;
       if (ownerId?.toString() === currentUserId?.toString()) return;
 
       markSynced();
-
       dispatch(
-        tasksApi.util.updateQueryData('getTasks' as any, { projectId } as any, (draft: any) => {
-          const index = draft?.data?.tasks?.findIndex((t: any) => t._id === updatedTask._id);
-          if (index !== -1 && index !== undefined && draft?.data?.tasks) {
-            draft.data.tasks[index] = updatedTask;
-          }
-        })
+        tasksApi.util.updateQueryData(
+          "getTasks" as any,
+          { projectId } as any,
+          (draft: any) => {
+            if (!draft?.data?.tasks) return;
+            const index = draft.data.tasks.findIndex(
+              (t: any) => t._id === updatedTask._id,
+            );
+            if (index !== -1) {
+              draft.data.tasks[index] = {
+                ...draft.data.tasks[index],
+                ...updatedTask,
+              };
+            }
+          },
+        ),
       );
-      toast.success(`A task has been updated: ${updatedTask.title}.`);
     },
-    [projectId, dispatch, markSynced, currentUserId]
+    [projectId, markSynced, dispatch, currentUserId],
   );
 
-  const handleDeleteTask = useCallback(
-    (deletedTask: any) => {
-      if (deletedTask.project !== projectId?.toString()) return;
-
-      const ownerId = deletedTask.owner;
-      if (ownerId?.toString() === currentUserId?.toString()) return;
+  const handleDeleteTaskEvent = useCallback(
+    ({ taskId, projectId: eventProjectId }: any) => {
+      if (eventProjectId !== projectId?.toString()) return;
 
       markSynced();
-
       dispatch(
-        tasksApi.util.updateQueryData('getTasks' as any, { projectId } as any, (draft: any) => {
-          const index = draft?.data?.tasks?.findIndex((t: any) => t._id === deletedTask._id);
-          if (index !== -1 && index !== undefined && draft?.data?.tasks) {
-            draft.data.tasks.splice(index, 1);
-          }
-        })
+        tasksApi.util.updateQueryData(
+          "getTasks" as any,
+          { projectId } as any,
+          (draft: any) => {
+            if (!draft?.data?.tasks) return;
+            draft.data.tasks = draft.data.tasks.filter(
+              (t: any) => t._id !== taskId,
+            );
+          },
+        ),
       );
-      toast.success(`${deletedTask.title} has been deleted.`);
     },
-    [projectId, dispatch, markSynced, currentUserId]
+    [projectId, markSynced, dispatch],
   );
 
   useEffect(() => {
     if (!projectId || !on || !emit) return;
 
-    const unsubs: Array<() => void> = [];
-
     const joinAndListen = () => {
-      emit('joinProjects', [projectId]);
-
-      unsubs.push(on('newTask', handleNewTask));
-      unsubs.push(on('taskUpdated', handleUpdateTask));
-      unsubs.push(on('taskDeleted', handleDeleteTask));
+      emit("joinProjects", [projectId]);
+      on("task:created", handleNewTask);
+      on("task:updated", handleUpdateTask);
+      on("task:deleted", handleDeleteTaskEvent);
     };
 
     if (isConnected) {
       joinAndListen();
     }
 
-    const cleanupConnect = on('connect', () => {
-      unsubs.forEach((u) => u());
-      unsubs.length = 0;
+    const cleanupConnect = on("connect", () => {
       joinAndListen();
     });
-    unsubs.push(cleanupConnect);
 
     return () => {
-      unsubs.forEach((u) => u());
-      emit('leaveProject', projectId);
+      cleanupConnect();
+      emit("leaveProject", projectId);
     };
-  }, [projectId, on, emit, isConnected, handleNewTask, handleUpdateTask, handleDeleteTask]);
+  }, [
+    projectId,
+    on,
+    emit,
+    isConnected,
+    handleNewTask,
+    handleUpdateTask,
+    handleDeleteTaskEvent,
+  ]);
 
   useEffect(() => {
     if (shouldRefetch()) {
@@ -174,190 +218,168 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
     }
   }, [projectId, shouldRefetch, refetch]);
 
-  if (isError) {
-    return (
-      <div className="p-4 text-red-500 bg-red-50 dark:bg-red-900/20 rounded-lg flex items-center">
-        <Info className="w-5 h-5 mr-2" /> Failed to load tasks for this project.
-      </div>
-    );
-  }
-
   return (
     <>
-      <div className="mb-6 space-y-4">
-        {/* TOP ROW */}
-        <div className="flex items-center justify-between">
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="flex items-center gap-2"
-          >
-            <CheckSquare className="w-5 h-5 text-green-600 dark:text-green-400" />
-            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
-              Tasks{' '}
-              <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                ({tasks.length})
-              </span>
-            </h2>
-          </motion.div>
-
-          {/* CREATE TASK BUTTON */}
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={() => setIsCreateModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-medium shadow-md transition-all duration-200"
-          >
-            <Plus className="w-4 h-4" />
-            Create Task
-          </motion.button>
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-bold text-gray-800 dark:text-white/90">
+            <CheckSquare className="size-5 text-brand-500" />
+            Project Tasks
+            <span className="rounded-full bg-brand-50 px-2 py-0.5 text-theme-xs font-semibold text-brand-500 dark:bg-brand-500/10">
+              {tasks.length}
+            </span>
+          </h2>
+          <p className="mt-0.5 text-theme-xs text-gray-500 dark:text-gray-400">
+            Track and manage tasks assigned to this project.
+          </p>
         </div>
 
-        {/* PILL FILTERS */}
-        <div className="flex flex-wrap gap-2">
-          {[
-            { value: 'all', label: 'All', icon: CheckSquare, color: 'gray' },
-            { value: 'To Do', label: 'To Do', icon: ClockIcon, color: 'yellow' },
-            { value: 'In Progress', label: 'In Progress', icon: AlertCircle, color: 'blue' },
-            { value: 'Done', label: 'Done', icon: CheckSquare, color: 'green' },
-            { value: 'Blocked', label: 'Blocked', icon: XCircle, color: 'red' },
-          ].map((filter) => {
-            const Icon = filter.icon;
-            const isActive = taskStatusFilter === filter.value;
-            const count =
-              filter.value === 'all'
-                ? tasks.length
-                : tasks.filter((t: any) => t.status === filter.value).length;
+        <button
+          type="button"
+          onClick={() => setIsCreateModalOpen(true)}
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 sm:w-auto"
+        >
+          <Plus className="size-4" />
+          Create Task
+        </button>
+      </div>
 
-            const colorClasses: Record<string, string> = {
-              gray: isActive
-                ? 'bg-gray-700 text-white'
-                : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-              yellow: isActive
-                ? 'bg-yellow-700 text-white'
-                : 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900 dark:text-yellow-400',
-              blue: isActive
-                ? 'bg-blue-600 text-white'
-                : 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
-              green: isActive
-                ? 'bg-green-600 text-white'
-                : 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300',
-              red: isActive
-                ? 'bg-red-600 text-white'
-                : 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
-            };
+      {/* FILTER PILLS */}
+      <div className="mb-5 flex flex-wrap gap-2">
+        {[
+          { value: "all", label: "All", icon: CheckSquare },
+          { value: "To Do", label: "To Do", icon: ClockIcon },
+          { value: "In Progress", label: "In Progress", icon: AlertCircle },
+          { value: "Done", label: "Done", icon: CheckSquare },
+          { value: "Blocked", label: "Blocked", icon: XCircle },
+        ].map((filter) => {
+          const Icon = filter.icon;
+          const isActive = taskStatusFilter === filter.value;
+          const count =
+            filter.value === "all"
+              ? tasks.length
+              : tasks.filter((t: any) => t.status === filter.value).length;
 
-            return (
-              <motion.button
-                key={filter.value}
-                onClick={() => setTaskStatusFilter(filter.value)}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className={`
-                  flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium
-                  transition-all duration-200 shadow-sm
-                  ${colorClasses[filter.color]}
-                `}
+          return (
+            <button
+              key={filter.value}
+              type="button"
+              onClick={() => setTaskStatusFilter(filter.value)}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-theme-xs font-medium transition ${
+                isActive
+                  ? "bg-brand-500 text-white shadow-theme-xs"
+                  : "border border-gray-200 bg-gray-50 text-gray-600 hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-white/5"
+              }`}
+            >
+              <Icon className="size-3.5" />
+              <span>{filter.label}</span>
+              <span
+                className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  isActive
+                    ? "bg-white/20 text-white"
+                    : "bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300"
+                }`}
               >
-                <Icon className="w-3.5 h-3.5" />
-                <span>{filter.label}</span>
-                <span
-                  className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    isActive
-                      ? 'bg-white/20 text-white'
-                      : 'bg-white/70 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
-                  }`}
-                >
-                  {count}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
+                {count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* TASK LIST */}
       {isLoading ? (
-        <div className="flex items-center justify-center p-10">
-          <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
+        <div className="flex items-center justify-center py-12">
+          <Loader2 className="size-7 animate-spin text-brand-500" />
         </div>
       ) : filteredTasks.length === 0 ? (
-        <div className="text-center py-12 text-gray-500 dark:text-gray-400">
-          <CheckSquare className="w-12 h-12 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-          <p>No tasks found.</p>
+        <div className="py-12 text-center text-gray-500 dark:text-gray-400">
+          <CheckSquare className="mx-auto mb-2 size-10 text-gray-300 dark:text-gray-600" />
+          <p className="text-theme-sm font-medium">No tasks found in this view.</p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-2.5">
           <AnimatePresence>
             {filteredTasks.map((task: any, i: number) => {
-              const status = STATUS_CONFIG[task.status] || STATUS_CONFIG['To Do'];
-              const Icon = status.icon;
+              const statusCfg =
+                STATUS_CONFIG[task.status] || STATUS_CONFIG["To Do"];
+              const Icon = statusCfg.icon;
               const progress =
-                task.status === 'In Progress' ? 50 : task.status === 'Done' ? 100 : 0;
+                task.status === "In Progress"
+                  ? 50
+                  : task.status === "Done"
+                    ? 100
+                    : 0;
+
               return (
                 <motion.div
                   key={task._id}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.05 }}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03 }}
                   onClick={() => onTaskClick(task._id)}
-                  className="group flex items-center justify-between p-4 bg-[#F9FAFB] dark:bg-[#18181b] rounded-xl border border-gray-200 dark:border-gray-700 hover:border-blue-500 hover:shadow-sm transition-all cursor-pointer"
+                  className="group flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white p-3.5 transition hover:border-brand-300 sm:p-4 dark:border-gray-800 dark:bg-gray-900/40 dark:hover:border-brand-500/50"
                 >
-                  {/* LEFT: Task Info */}
-                  <div className="flex items-center gap-4 flex-1 min-w-0">
-                    <div className="flex-shrink-0">
-                      <Icon className={`w-5 h-5 text-${status.color}-600`} />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="font-medium text-gray-900 dark:text-white truncate">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <span
+                      className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${statusCfg.bgClass}`}
+                    >
+                      <Icon className={`size-4 ${statusCfg.colorClass}`} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="truncate text-theme-sm font-semibold text-gray-800 dark:text-white/90">
                         {task.title}
                       </h4>
-                      <p className="text-sm text-gray-600 dark:text-gray-400 truncate">
-                        {task.description || 'No description'}
+                      <p className="truncate text-theme-xs text-gray-500 dark:text-gray-400">
+                        {task.description || "No description provided"}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-end mr-5">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{progress}% complete</p>
-                    <div className="w-28 h-2 bg-gray-300 dark:bg-gray-700 rounded-full overflow-hidden mt-1">
+                  <div className="hidden flex-col items-end sm:flex">
+                    <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                      {progress}% complete
+                    </p>
+                    <div className="mt-1 h-1.5 w-24 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
                       <div
-                        className="h-full bg-blue-500 rounded-full"
+                        className="h-full rounded-full bg-brand-500 transition-all duration-300"
                         style={{ width: `${progress}%` }}
                       />
                     </div>
                   </div>
 
-                  {/* CENTER: Due Date */}
-                  <div className="hidden sm:block text-sm text-gray-500 dark:text-gray-400">
+                  <div className="hidden text-theme-xs text-gray-500 md:block dark:text-gray-400">
                     {task.dueDate
-                      ? new Date(task.dueDate).toLocaleDateString('en-US', {
-                          month: 'short',
-                          day: 'numeric',
+                      ? new Date(task.dueDate).toLocaleDateString("en-US", {
+                          month: "short",
+                          day: "numeric",
                         })
-                      : 'No due date'}
+                      : "No due date"}
                   </div>
 
-                  {/* RIGHT: Actions */}
-                  <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setEditingTask(task);
                         setIsEditModalOpen(true);
                       }}
-                      className="p-1.5 ml-2 text-blue-600 hover:bg-blue-200 dark:hover:bg-blue-700/20 rounded-lg"
+                      aria-label="Edit task"
+                      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-brand-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-brand-400"
                     >
-                      <Edit className="w-4 h-4" />
+                      <Edit className="size-4" />
                     </button>
                     <button
+                      type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         setSelectedTask(task);
                       }}
-                      className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg"
+                      aria-label="Delete task"
+                      className="rounded-lg p-1.5 text-gray-500 hover:bg-gray-100 hover:text-error-500 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-error-400"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="size-4" />
                     </button>
                   </div>
                 </motion.div>
@@ -377,7 +399,7 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
         <Suspense
           fallback={
             <div className="p-6 text-center">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto dark:text-white" />
+              <Loader2 className="mx-auto size-6 animate-spin text-brand-500" />
             </div>
           }
         >
@@ -402,7 +424,7 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
         <Suspense
           fallback={
             <div className="p-6 text-center">
-              <LoaderCircle className="w-6 h-6 animate-spin mx-auto dark:text-white" />
+              <Loader2 className="mx-auto size-6 animate-spin text-brand-500" />
             </div>
           }
         >
@@ -432,7 +454,7 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
         <Suspense
           fallback={
             <div className="p-8 text-center">
-              <LoaderCircle className="w-8 h-8 animate-spin mx-auto dark:text-white" />
+              <Loader2 className="mx-auto size-8 animate-spin text-brand-500" />
             </div>
           }
         >
@@ -441,6 +463,10 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
               taskId={selectedTaskId}
               isProjectTask={true}
               projectId={projectId}
+              onClose={() => {
+                setIsTaskDetailsOpen(false);
+                setSelectedTaskId(null);
+              }}
             />
           )}
         </Suspense>
@@ -454,23 +480,33 @@ const ProjectTaskList: React.FC<ProjectTaskListProps> = ({ projectId }) => {
           title="Confirm Deletion"
           size="sm"
         >
-          <div className="space-y-4 bg-white dark:bg-[#18181b] p-5 rounded-xl shadow-md transition hover:shadow-lg border border-gray-200 dark:border-gray-700">
-            <p className="text-gray-700 dark:text-gray-300">
-              Are you sure you want to delete <strong>{selectedTask.title}</strong>? This action
-              cannot be undone.
+          <div className="space-y-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-md dark:border-gray-800 dark:bg-gray-900">
+            <h4 className="text-base font-semibold text-gray-800 dark:text-white/90">
+              Delete Task
+            </h4>
+            <p className="text-theme-sm text-gray-600 dark:text-gray-300">
+              Are you sure you want to delete{" "}
+              <strong className="text-gray-900 dark:text-white">
+                {selectedTask.title}
+              </strong>
+              ? This action cannot be undone.
             </p>
-            <div className="flex justify-end gap-3 pt-3">
+            <div className="flex flex-col-reverse gap-2.5 pt-2 sm:flex-row sm:justify-end">
               <button
+                type="button"
                 onClick={() => setSelectedTask(null)}
-                className="px-4 py-2 cursor-pointer bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-md hover:bg-gray-300 dark:hover:bg-gray-600 transition"
+                className="w-full rounded-lg border border-gray-200 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 transition hover:bg-gray-50 sm:w-auto dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/5"
               >
                 Cancel
               </button>
               <button
-                onClick={() => handleDeleteClick(selectedTask._id || selectedTask.id)}
-                className="px-4 py-2 cursor-pointer bg-red-600 text-white rounded-md hover:bg-red-700 transition"
+                type="button"
+                onClick={() =>
+                  handleDeleteClick(selectedTask._id || selectedTask.id)
+                }
+                className="inline-flex w-full items-center justify-center rounded-lg bg-error-500 px-4 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-error-600 sm:w-auto"
               >
-                Delete
+                Delete Task
               </button>
             </div>
           </div>

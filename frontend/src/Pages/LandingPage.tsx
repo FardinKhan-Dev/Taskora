@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
-import { ChevronRight, Sparkles, Search } from 'lucide-react';
+import { ChevronRight, Sparkles, Search, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '@/hooks/useAuth';
 
 // ----------------------------------------
 // Primitives
@@ -13,13 +14,25 @@ const AppleLogo = ({ className = "w-4 h-4" }: { className?: string }) => (
   </svg>
 );
 
-const LogoMark = ({ className = "w-8 h-8" }: { className?: string }) => (
-  <svg viewBox="0 0 256 256" fill="white" className={className}>
-    <path d="M 0 128 C 70.692 128 128 185.308 128 256 L 64 256 C 64 220.654 35.346 192 0 192 Z M 256 192 C 220.654 192 192 220.654 192 256 L 128 256 C 128 185.308 185.308 128 256 128 Z M 128 0 C 128 70.692 70.692 128 0 128 L 0 64 C 35.346 64 64 35.346 64 0 Z M 192 0 C 192 35.346 220.654 64 256 64 L 256 128 C 185.308 128 128 70.692 128 0 Z" />
-  </svg>
+const LogoMark = ({ className = "w-10 h-10" }: { className?: string }) => (
+  <Link to="/" className="flex items-center gap-3">
+    <img
+      src="/Taskora_logo.png"
+      alt="Taskora Logo"
+      className={`${className} object-contain shrink-0`}
+    />
+    <div className="flex flex-col text-left">
+      <span className="text-lg font-bold tracking-tight text-white mt-1 leading-none">
+        Taskora
+      </span>
+      <span className="text-[10px] font-medium text-white/50 tracking-tight mt-1 leading-none">
+        Plan Smart with AI.
+      </span>
+    </div>
+  </Link>
 );
 
-const AppleButton = ({ label = "Try Aura Now", full = false }: { label?: string; full?: boolean }) => (
+const AppleButton = ({ label = "Try Taskora Now", full = false }: { label?: string; full?: boolean }) => (
   <Link to="/register" className={`group inline-flex items-center justify-center gap-2 rounded-full bg-white text-black font-medium text-sm px-5 py-3 transition-all hover:bg-white/90 active:scale-[0.98] ${full ? 'w-full' : ''}`}>
     <AppleLogo />
     <span>{label}</span>
@@ -48,6 +61,9 @@ const SectionEyebrow = ({ label, tag }: { label: string; tag?: string }) => (
 
 export default function LandingPage() {
   const [yearly, setYearly] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isAuthenticated, isVerified } = useAuth();
+  const isLoggedIn = isAuthenticated && isVerified;
 
   const gradientStyle = {
     backgroundImage: 'linear-gradient(to right, #091020 0%, #0B2551 12.5%, #A4F4FD 32.5%, #00d2ff 50%, #0B2551 67.5%, #091020 87.5%, #091020 100%)',
@@ -60,8 +76,8 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#0c0c0c] text-white font-sans selection:bg-brand-500/30">
-      
+    <div className="landing-page relative min-h-screen overflow-x-hidden bg-[#0c0c0c] text-white font-sans selection:bg-brand-500/30">
+
       {/* Global Background Video */}
       <div className="fixed inset-0 z-0 pointer-events-none">
         <video autoPlay loop muted playsInline className="w-full h-full object-cover pointer-events-none opacity-40" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_064122_c4750c0e-7476-4b44-94a2-a85a65c63bf2.mp4" />
@@ -84,7 +100,7 @@ export default function LandingPage() {
       </svg>
 
       {/* Section 1 — Navbar */}
-      <motion.nav 
+      <motion.nav
         initial={{ opacity: 0, y: -10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
@@ -93,8 +109,8 @@ export default function LandingPage() {
         <LogoMark />
         <div className="hidden md:flex gap-8">
           {['Solutions', 'Pricing', 'Blog', 'Documentation', 'Careers'].map((link, i) => (
-            <motion.a 
-              key={link} 
+            <motion.a
+              key={link}
               href={`#${link.toLowerCase()}`}
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -105,37 +121,107 @@ export default function LandingPage() {
             </motion.a>
           ))}
         </div>
-        <div className="hidden md:block">
-          <Link to="/login" className="text-white/80 hover:text-white text-sm font-medium mr-6 transition-colors">Sign In</Link>
-          <AppleButton label="Get Started" />
+        <div className="hidden md:flex items-center">
+          {isLoggedIn ? (
+            <Link
+              to="/dashboard"
+              className="group inline-flex items-center justify-center gap-2 rounded-full bg-white text-black font-medium text-sm px-5 py-2.5 transition-all hover:bg-white/90 active:scale-[0.98]"
+            >
+              <span>Dashboard</span>
+              <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-[2px]" />
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="text-white/80 hover:text-white text-sm font-medium mr-6 transition-colors">Sign In</Link>
+              <AppleButton label="Get Started" />
+            </>
+          )}
         </div>
-        <button className="md:hidden w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center">
-          <div className="w-4 h-px bg-white relative before:absolute before:w-4 before:h-px before:bg-white before:-top-1.5 after:absolute after:w-4 after:h-px after:bg-white after:top-1.5" />
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((prev) => !prev)}
+          aria-label="Toggle navigation menu"
+          aria-expanded={mobileMenuOpen}
+          className="md:hidden w-10 h-10 rounded-full border border-white/10 bg-white/5 flex items-center justify-center text-white transition hover:bg-white/10"
+        >
+          {mobileMenuOpen ? (
+            <X className="w-5 h-5" />
+          ) : (
+            <div className="w-4 h-px bg-white relative before:absolute before:left-0 before:w-4 before:h-px before:bg-white before:-top-1.5 after:absolute after:left-0 after:w-4 after:h-px after:bg-white after:top-1.5" />
+          )}
         </button>
       </motion.nav>
 
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="md:hidden relative z-30 mx-6 mb-4 rounded-2xl border border-white/10 bg-[#141414]/95 p-5 backdrop-blur-xl shadow-2xl">
+          <div className="flex flex-col gap-3">
+            {['Solutions', 'Pricing', 'Blog', 'Documentation', 'Careers'].map((link) => (
+              <a
+                key={link}
+                href={`#${link.toLowerCase()}`}
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm font-medium text-white/80 transition hover:bg-white/5 hover:text-white"
+              >
+                {link}
+              </a>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-col gap-2.5 border-t border-white/10 pt-4">
+            {isLoggedIn ? (
+              <Link
+                to="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white/90"
+              >
+                <span>Go to Dashboard</span>
+                <ChevronRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex w-full items-center justify-center rounded-full border border-white/15 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-white/10"
+                >
+                  Sign In
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-black transition hover:bg-white/90"
+                >
+                  <span>Get Started</span>
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Section 2 — Hero */}
       <section className="relative z-20 pt-16 md:pt-28 pb-20 text-center flex flex-col items-center px-6">
-        <motion.h1 
+        <motion.h1
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="text-5xl md:text-7xl lg:text-8xl font-semibold tracking-tight leading-[0.9]"
         >
           <span className="block text-white mb-2">Your tasks.</span>
-          <span className="block animate-shiny pb-4" style={gradientStyle}>Revitalized</span>
+          <span className="block animate-shiny pb-4 pt-2" style={gradientStyle}>Revitalized</span>
         </motion.h1>
 
-        <motion.p 
+        <motion.p
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.5 }}
-          className="mt-8 text-white/60 max-w-md text-base leading-[1.5]"
+          className="mt-6 text-white/60 max-w-md text-base leading-[1.5]"
         >
-          Aura is the premier task management platform for the current era. It leverages powerful AI to organize, prioritize, and refine your projects into total clarity.
+          Taskora is the premier task management platform for the current era. It leverages powerful AI to organize, prioritize, and refine your projects into total clarity.
         </motion.p>
 
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, scale: 0.95 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.8, delay: 0.7 }}
@@ -147,7 +233,7 @@ export default function LandingPage() {
       </section>
 
       {/* Section 3 — macOS menu bar strip */}
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.9, duration: 1 }}
@@ -156,7 +242,7 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto px-6 h-full flex items-center justify-between text-xs font-medium">
           <div className="flex items-center gap-4">
             <AppleLogo className="w-3.5 h-3.5" />
-            <span className="font-bold text-white">Aura</span>
+            <span className="font-bold text-white">Taskora</span>
             {['File', 'Edit', 'View', 'Go', 'Window', 'Help'].map((item, i) => (
               <span key={item} className={`text-white/80 hover:text-white cursor-default ${i > 2 ? 'hidden sm:inline' : ''} ${i > 3 ? 'hidden md:inline' : ''}`}>
                 {item}
@@ -171,7 +257,7 @@ export default function LandingPage() {
       </motion.div>
 
       {/* Section 4 — App Mockup */}
-      <motion.section 
+      <motion.section
         initial={{ opacity: 0, y: 40 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 1, delay: 1.1, ease: [0.22, 1, 0.36, 1] }}
@@ -186,17 +272,17 @@ export default function LandingPage() {
               <div className="w-3 h-3 rounded-full bg-[#28c840]" />
             </div>
             <div className="absolute left-1/2 -translate-x-1/2 text-xs text-white/50 font-medium">
-              Aura — Workspace
+              Taskora — Workspace
             </div>
           </div>
 
           {/* Body */}
           <div className="w-full relative bg-black/50">
-            <img 
-              src="/dashboard-previewDark.png"
-              alt="Task Management Dashboard Screenshot" 
+            <img
+              src="/images/dashboard-preview.png"
+              alt="Task Management Dashboard Screenshot"
               className="w-full h-auto object-cover border-none"
-              onError={(e) => { 
+              onError={(e) => {
                 e.currentTarget.src = "https://images.unsplash.com/photo-1611162617474-5b21e879e113?q=80&w=2000&auto=format&fit=crop";
               }}
             />
@@ -207,7 +293,7 @@ export default function LandingPage() {
       {/* Section 5 — FeatureTriage */}
       <section className="relative z-20 max-w-6xl mx-auto px-6 py-20 md:py-28">
         <div className="grid md:grid-cols-2 gap-10 md:gap-16 items-start">
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-100px" }}
@@ -218,7 +304,7 @@ export default function LandingPage() {
               Clear your backlog <br /> in a single pass.
             </h2>
             <p className="mt-6 text-white/60 text-base leading-[1.6] max-w-md">
-              Aura reads every task, understands urgency, and routes the noise away from the signal. Focus on what moves your project forward — the rest organizes itself.
+              Taskora reads every task, understands urgency, and routes the noise away from the signal. Focus on what moves your project forward — the rest organizes itself.
             </p>
             <div className="mt-8 flex flex-wrap gap-2">
               {["Auto-prioritize", "Snooze for later", "Predictive deadlines", "Smart assignments"].map((chip) => (
@@ -229,7 +315,7 @@ export default function LandingPage() {
             </div>
           </motion.div>
 
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true, margin: "-100px" }}
@@ -282,11 +368,11 @@ export default function LandingPage() {
       <section className="relative z-20 max-w-6xl mx-auto px-6 py-20 md:py-28 border-t border-white/10">
         <div className="grid md:grid-cols-3 gap-6">
           {[
-            { quote: "Aura gave our leadership team four hours of their week back. It feels like a task manager from the future.", name: "Parker Wilf", role: "Group Product Manager", co: "MERCURY" },
+            { quote: "Taskora gave our leadership team four hours of their week back. It feels like a task manager from the future.", name: "Parker Wilf", role: "Group Product Manager", co: "MERCURY" },
             { quote: "The AI prioritization alone has changed how I approach my day. I can't imagine going back to a traditional board.", name: "Andrew von Rosenbach", role: "Senior Engineering PM", co: "COHERE" },
             { quote: "Triage that actually understands context. Our team stopped dreading Monday morning syncs.", name: "Mathies Christensen", role: "Engineering Manager", co: "LUNAR" }
           ].map((t, i) => (
-            <motion.figure 
+            <motion.figure
               key={i}
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -379,7 +465,7 @@ export default function LandingPage() {
 
       {/* Section 9 — FinalCTA */}
       <section className="relative z-20 max-w-6xl mx-auto px-6 py-20 md:py-32">
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, scale: 0.98 }}
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true, margin: "-100px" }}
@@ -387,16 +473,16 @@ export default function LandingPage() {
           className="liquid-glass relative overflow-hidden rounded-3xl px-8 py-16 md:py-24 text-center border border-white/10"
         >
           <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(600px circle at 50% 0%, rgba(255,255,255,0.15), transparent 70%)', opacity: 0.3 }} />
-          
+
           <h2 className="text-4xl md:text-6xl font-semibold tracking-tight leading-[1.02] text-white relative z-10">
             Close the tabs. <br /> Open your day.
           </h2>
           <p className="mt-6 text-white/60 max-w-md mx-auto text-sm leading-[1.6] relative z-10 font-medium">
             Join thousands of builders, founders, and operators who treat project management like a tool — not an obligation.
           </p>
-          
+
           <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4 relative z-10">
-            <AppleButton label="Download Aura" />
+            <AppleButton label="Download Taskora" />
             <Link to="/contact" className="group inline-flex items-center justify-center gap-2 rounded-full border border-white/15 text-white text-sm font-medium px-5 py-3 transition-colors hover:bg-white/5">
               Talk to sales
               <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-[2px] opacity-50 group-hover:opacity-100" />
@@ -404,6 +490,30 @@ export default function LandingPage() {
           </div>
         </motion.div>
       </section>
+
+      {/* Footer */}
+      <footer className="relative z-20 border-t border-white/10">
+        <div className="max-w-6xl mx-auto px-6 py-10 flex flex-col md:flex-row items-center justify-between gap-6">
+          <LogoMark />
+          <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-medium text-white/60">
+            {['Solutions', 'Pricing', 'Blog', 'Documentation', 'Careers'].map((link) => (
+              <a
+                key={link}
+                href={`#${link.toLowerCase()}`}
+                className="hover:text-white transition-colors"
+              >
+                {link}
+              </a>
+            ))}
+            <Link to="/login" className="hover:text-white transition-colors">
+              Sign In
+            </Link>
+          </div>
+          <p className="text-xs text-white/40">
+            &copy; {new Date().getFullYear()} Taskora. All rights reserved.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

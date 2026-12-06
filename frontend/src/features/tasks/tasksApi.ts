@@ -1,5 +1,5 @@
 import { api } from '@/services/api';
-import type { Task } from '@/types';
+import type { Project, Task, User } from '@/types';
 
 const TASK_TAG = 'Task' as const;
 const CATEGORY_TAG = 'Category' as const;
@@ -16,12 +16,19 @@ interface GetTasksArgs {
   projectId?: string;
 }
 
+type TaskMutationPayload = Partial<Omit<Task, 'assignedTo' | 'project'>> & {
+  assignedTo?: string | User | null;
+  project?: string | Project | null;
+  category?: string;
+  subtasks?: Array<{ title: string; isCompleted?: boolean; completed?: boolean; _id?: string }>;
+};
+
 interface CreateTaskArgs {
   projectId?: string;
-  data: Partial<Task>;
+  data: TaskMutationPayload;
 }
 
-interface UpdateTaskArgs extends Partial<Task> {
+interface UpdateTaskArgs extends TaskMutationPayload {
   id: string;
 }
 

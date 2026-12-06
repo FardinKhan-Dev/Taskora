@@ -22,14 +22,22 @@ const createSendTokens = (reply: FastifyReply, user: IUser, remember?: boolean) 
   const accessToken = signAccessToken(user._id.toString());
   const refreshToken = signRefreshToken(user._id.toString());
 
-  const accessCookieOptions: any = {
+  interface AuthCookieOptions {
+    httpOnly: boolean;
+    path: string;
+    secure: boolean;
+    sameSite: 'none' | 'lax';
+    expires?: Date;
+  }
+
+  const accessCookieOptions: AuthCookieOptions = {
     httpOnly: true,
     path: '/',
     secure: process.env.NODE_ENV === 'production',
     sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
   };
 
-  const refreshCookieOptions: any = {
+  const refreshCookieOptions: AuthCookieOptions = {
     httpOnly: true,
     path: '/',
     secure: process.env.NODE_ENV === 'production',
@@ -49,8 +57,22 @@ const createSendTokens = (reply: FastifyReply, user: IUser, remember?: boolean) 
   reply.setCookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions);
 };
 
+const queueVerificationEmail = async (user: IUser) => {
+  const verificationToken = user.createEmailVerificationToken();
+  await user.save({ validateBeforeSave: false });
+
+  const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+  const verificationUrl = `${frontendUrl}/verifyEmail/${verificationToken}`;
+
+  await addJob(QueueNames.EMAIL, 'verification', {
+    to: user.email,
+    subject: 'Verify Your Email - Taskora',
+    payload: { name: user.name, verificationUrl },
+  });
+};
+
 export const register = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { name, email, password } = request.body as any;
+  const { name, email, password } = request.body as { name: string; email: string; password: string };
 
   const existingUser = await User.findOne({ email });
   if (existingUser) {
@@ -62,6 +84,8 @@ export const register = async (request: FastifyRequest, reply: FastifyReply) => 
     email,
     password,
   });
+
+  await queueVerificationEmail(newUser);
 
   createSendTokens(reply, newUser, false);
 
@@ -90,16 +114,7 @@ export const sendVerificationEmail = async (request: FastifyRequest, reply: Fast
 
   if (user.isVerified) return customResponse(reply, 200, 'User is already verified.', { user });
 
-  const verificationToken = user.createEmailVerificationToken();
-  await user.save({ validateBeforeSave: false });
-
-  const verificationUrl = `${request.protocol}://${request.hostname}:5173/verifyEmail/${verificationToken}`;
-
-  await addJob(QueueNames.EMAIL, 'verification', {
-    to: user.email,
-    subject: 'Verify Your Email for AI Task Manager',
-    payload: { name: user.name, verificationUrl },
-  });
+  await queueVerificationEmail(user);
 
   return customResponse(
     reply,
@@ -130,7 +145,7 @@ export const verifyEmail = async (request: FastifyRequest, reply: FastifyReply) 
 
   await addJob(QueueNames.EMAIL, 'sendWelcomeEmail', {
     to: user.email,
-    subject: 'Welcome to AI Task Management App',
+    subject: 'Welcome to Taskora - Plan Smart with AI.',
     payload: { name: user.name },
   });
 
@@ -141,7 +156,11 @@ export const verifyEmail = async (request: FastifyRequest, reply: FastifyReply) 
 };
 
 export const login = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { email, password, remember } = request.body as any;
+  const { email, password, remember } = request.body as {
+    email: string;
+    password: string;
+    remember?: boolean;
+  };
 
   const user = await User.findOne({ email }).select('+password +loginAttempts +lockUntil');
 
@@ -184,6 +203,7 @@ export const login = async (request: FastifyRequest, reply: FastifyReply) => {
         role: user.role,
         avatar: user.avatar,
         isVerified: user.isVerified,
+        settings: user.settings,
       },
       remember,
     }
@@ -191,7 +211,7 @@ export const login = async (request: FastifyRequest, reply: FastifyReply) => {
 };
 
 export const googleCallback = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { token } = await (request.server as any).googleOAuth2.getAccessTokenFromAuthorizationCodeFlow(
+  const { token } = await request.server.googleOAuth2!.getAccessTokenFromAuthorizationCodeFlow(
     request
   );
 
@@ -202,7 +222,12 @@ export const googleCallback = async (request: FastifyRequest, reply: FastifyRepl
       Authorization: `Bearer ${accessToken}`,
     },
   });
-  const googleUser: any = await googleUserResponse.json();
+  const googleUser = (await googleUserResponse.json()) as {
+    id: string;
+    email: string;
+    name: string;
+    picture: string;
+  };
 
   let user = await User.findOne({ googleId: googleUser.id });
 
@@ -232,10 +257,10 @@ export const refreshedTokens = async (request: FastifyRequest, reply: FastifyRep
     throw CustomError.Unauthorized('Refresh token missing from cookie. Please log in.');
   }
 
-  let decoded: any;
+  let decoded: { id: string };
   try {
-    decoded = verifyToken(refreshToken, 'refresh');
-  } catch (err) {
+    decoded = verifyToken(refreshToken, 'refresh') as { id: string };
+  } catch {
     throw CustomError.Unauthorized('Invalid or expired refresh token. Please log in again.');
   }
 
@@ -264,7 +289,7 @@ export const refreshedTokens = async (request: FastifyRequest, reply: FastifyRep
 };
 
 export const logout = async (_request: FastifyRequest, reply: FastifyReply) => {
-  (reply as any).clearCookie(ACCESS_COOKIE_NAME, {
+  reply.clearCookie(ACCESS_COOKIE_NAME, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',
@@ -274,18 +299,19 @@ export const logout = async (_request: FastifyRequest, reply: FastifyReply) => {
 };
 
 export const forgotPassword = async (request: FastifyRequest, reply: FastifyReply) => {
-  const { email } = request.body as any;
+  const { email } = request.body as { email: string };
   const user = await User.findOne({ email });
 
   if (user) {
     const resetToken = user.createPasswordResetToken();
     await user.save({ validateBeforeSave: false });
 
-    const resetUrl = `${request.protocol}://${request.hostname}:5173/resetPassword/${resetToken}`;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const resetUrl = `${frontendUrl}/resetPassword/${resetToken}`;
 
     await addJob(QueueNames.EMAIL, 'passwordReset', {
       to: user.email,
-      subject: 'Your Password Reset Token (Valid for 10 min)',
+      subject: 'Reset Your Password - Taskora (Valid for 10 min)',
       payload: { name: user.name, resetUrl },
     });
   }
@@ -300,7 +326,7 @@ export const forgotPassword = async (request: FastifyRequest, reply: FastifyRepl
 
 export const resetPassword = async (request: FastifyRequest, reply: FastifyReply) => {
   const { token } = request.params as { token: string };
-  const { password } = request.body as any;
+  const { password } = request.body as { password: string };
   const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
 
   const user = await User.findOne({
@@ -328,7 +354,11 @@ export const resetPassword = async (request: FastifyRequest, reply: FastifyReply
 
 export const changePassword = async (request: FastifyRequest, reply: FastifyReply) => {
   const userId = request.user._id;
-  const { currentPassword, newPassword, confirmPassword } = request.body as any;
+  const { currentPassword, newPassword, confirmPassword } = request.body as {
+    currentPassword: string;
+    newPassword: string;
+    confirmPassword: string;
+  };
 
   if (!(currentPassword || newPassword || confirmPassword)) {
     throw CustomError.BadRequest('All fields are required.');

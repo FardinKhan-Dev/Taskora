@@ -5,6 +5,8 @@ import { store } from '@/store';
 import AppRouter from '@/router/AppRouter';
 import { Toaster } from 'react-hot-toast';
 import SocketToastsListener from '@/components/SocketToastsListener';
+import { ThemeProvider } from './context/ThemeContext';
+import { LanguageProvider } from './context/LanguageContext';
 
 const App: React.FC = () => {
   return (
@@ -22,6 +24,8 @@ const App: React.FC = () => {
           },
         }}
       />
+      <ThemeProvider>
+        <LanguageProvider>
       <BrowserRouter>
         <SocketToastsListener />
         <React.Suspense
@@ -34,6 +38,8 @@ const App: React.FC = () => {
           <AppRouter />
         </React.Suspense>
       </BrowserRouter>
+      </LanguageProvider>
+      </ThemeProvider>
     </Provider>
   );
 };

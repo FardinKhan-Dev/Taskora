@@ -1,5 +1,5 @@
 # DIGITAL TRANSFORMATION CASE STUDY
-### *TaskFlow: Transforming Team Chaos into Calculated Velocity with AI & Real-Time Sync*
+### *Taskora (v2.0.0): Plan Smart with AI. Transforming Team Chaos into Calculated Velocity*
 
 ![Project Banner](./docs/screenshots/landingpage.png)
 
@@ -7,7 +7,7 @@
 
 # 1. The Collaborative Advantage: Problem vs. Solution
 
-In the modern remote-first landscape, fragmented communication kills productivity. We engineered **TaskFlow** to address the 5 Critical Bottlenecks that stifle team velocity.
+In the modern remote-first landscape, fragmented communication kills productivity. We engineered **Taskora** to address the 5 Critical Bottlenecks that stifle team velocity.
 
 ### PROBLEM 1: The Communication Black Hole
 *   **Current State**: Teams wait for emails, missed Slack messages, or have to manually refresh pages to see updates.
@@ -41,13 +41,13 @@ In the modern remote-first landscape, fragmented communication kills productivit
 
 ---
 
-# 2. Case Study: TaskFlow Implementation
+# 2. Case Study: Taskora v2.0.0 Implementation
 
-To prove these concepts, we built **TaskFlow**—a production-grade project management ecosystem. It demonstrates exactly how these business problems are solved through technology.
+To prove these concepts, we built **Taskora**—a full-stack TypeScript project management ecosystem (`/api/v2`). It demonstrates exactly how these business problems are solved through technology.
 
 ## A. The Dashboard (The "Cockpit")
 **The Goal:** Instant Situational Awareness.
-Traditional tools hide data in nested menus. TaskFlow provides a high-level overview of all projects, personal tasks, and team velocity in one glance.
+Traditional tools hide data in nested menus. Taskora provides a high-level overview of all projects, personal tasks, and team velocity in one glance.
 *   **Feature**: Aggregated status cards and deadline tracking.
 *   **Benefit**: Managers save 2 hours/week on status meetings.
 
@@ -80,11 +80,11 @@ We don't choose technology because it's "trendy"; we choose it to solve expensiv
 | **Redis** | "Dashboards load slowly as data builds up." | **Performance**: Sub-millisecond data retrieval ensures the app remains "snappy" at scale. |
 | **Gemini AI** | "Managers spend hours summarizing reports." | **Intelligence**: Auto-generates task summaries, risk analysis, and subtasks in seconds. |
 | **RBAC / JWT** | "Data leaks destroy client trust." | **Enterprise Security**: Hierarchical access control ensures data integrity and compliance. |
-| **React + Vite** | "Legacy apps are frustrating to use." | **UX Excellence**: A fluid, app-like experience that employees actually enjoy using, driving adoption. |
-| **Node.js/Express** | "We need to scale without massive server costs." | **Scalability**: Non-blocking I/O architecture handles thousands of concurrent connections efficiently. |
+| **React 19 + Vite 7** | "Legacy apps are frustrating to use." | **UX Excellence**: Type-safe, fluid UI with obsidian dark mode, Kanban & Schedule views, driving adoption. |
+| **Fastify 5 + TypeScript** | "We need to scale without massive server costs." | **Scalability & Safety**: High-throughput `/api/v2` API with Zod validation, automated tests, and CI/CD. |
 
 ## ⚡ Validated Performance Metrics
-**Speed is the ultimate competitive advantage.** TaskFlow is engineered for performance.
+**Speed is the ultimate competitive advantage.** Taskora is engineered for performance.
 
 *   **Performance**: **99/100** (Turbo Fast)
 *   **Accessibility**: **100/100** (Inclusive Design)
@@ -96,4 +96,4 @@ We don't choose technology because it's "trendy"; we choose it to solve expensiv
 # 4. Conclusion
 Project Management is not just about lists; it is about **synchronization**.
 
-TaskFlow transforms the chaotic noise of modern teamwork into a symphony of execution. By automating the mundane, synchronizing the critical, and securing the essential, it allows teams to focus on what matters: **building high-value work.**
+Taskora transforms the chaotic noise of modern teamwork into a symphony of execution. By automating the mundane, synchronizing the critical, and securing the essential, it allows teams to focus on what matters: **building high-value work.**

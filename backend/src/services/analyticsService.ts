@@ -10,7 +10,7 @@ export interface TaskAnalyticsResult {
   completionRate: number;
 }
 
-const getTaskAnalytics = async (matchFilter: Record<string, any>): Promise<TaskAnalyticsResult> => {
+const getTaskAnalytics = async (matchFilter: Record<string, unknown>): Promise<TaskAnalyticsResult> => {
   const startOfWeek = dayjs().startOf('week').toDate();
   const endOfWeek = dayjs().endOf('week').toDate();
 

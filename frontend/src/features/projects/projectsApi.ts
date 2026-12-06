@@ -145,6 +145,18 @@ export const projectsApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, { projectId }) => [
         { type: PROJECT_TAG, id: `MEMBERS-${projectId}` },
+        { type: PROJECT_TAG, id: 'LIST' },
+      ],
+    }),
+
+    leaveProject: builder.mutation<unknown, string>({
+      query: (projectId) => ({
+        url: `/projects/${projectId}/members/leave`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: (_result, _error, projectId) => [
+        { type: PROJECT_TAG, id: 'LIST' },
+        { type: PROJECT_TAG, id: `MEMBERS-${projectId}` },
       ],
     }),
   }),
@@ -160,4 +172,5 @@ export const {
   useAddMemberMutation,
   useUpdateMemberRoleMutation,
   useRemoveMemberMutation,
+  useLeaveProjectMutation,
 } = projectsApi;

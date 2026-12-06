@@ -13,13 +13,15 @@ import Project from '../models/ProjectModel';
 import ProjectMember from '../models/ProjectMemberModel';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
-const getAndCacheAnalytics = async (
-  Model: any,
-  docId: any,
+import type { Model as MongooseModel } from 'mongoose';
+
+const getAndCacheAnalytics = async <T>(
+  Model: MongooseModel<T>,
+  docId: string | object,
   analyticsField: string,
   cacheKey: string
 ) => {
-  const cachedData = await getCache(cacheKey);
+  const cachedData = await getCache<Record<string, unknown>>(cacheKey);
   if (cachedData && cachedData[analyticsField]) {
     return cachedData[analyticsField];
   }
@@ -31,10 +33,10 @@ const getAndCacheAnalytics = async (
 
   await setCache(cacheKey, doc);
 
-  return doc[analyticsField];
+  return (doc as unknown as Record<string, unknown>)[analyticsField];
 };
 
-const checkProjectMembership = async (projectId: string, userId: any) => {
+const checkProjectMembership = async (projectId: string, userId: string | object) => {
   const member = await ProjectMember.findOne({
     project: projectId,
     user: userId,

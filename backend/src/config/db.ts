@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 dotenv.config({ path: './.env' });
 
 const databaseConnector = async (server: FastifyInstance): Promise<void> => {
-  const MONGODB_URI = process.env.MONGODB_URI;
+  const MONGODB_URI = process.env.DEV_MONGODB_URI;
 
   if (!MONGODB_URI) {
     server.log.error('FATAL: MONGODB_URI is not defined in environment variables.');
@@ -17,8 +17,9 @@ const databaseConnector = async (server: FastifyInstance): Promise<void> => {
       serverSelectionTimeoutMS: 10000,
     });
     server.log.info('MongoDB successfully connected!');
-  } catch (error: any) {
-    server.log.error(`MongoDB connection error: ${error?.message || error}`);
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    server.log.error(`MongoDB connection error: ${message}`);
     process.exit(1);
   }
 };

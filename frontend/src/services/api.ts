@@ -7,7 +7,7 @@ import type {
 import { logout } from '@/features/auth/authSlice';
 
 const baseQuery = fetchBaseQuery({
-  baseUrl: `${import.meta.env.VITE_API_URL}/api/v1`,
+  baseUrl: `${import.meta.env.VITE_API_URL}/api/v2`,
   credentials: 'include',
   prepareHeaders: (headers) => {
     return headers;

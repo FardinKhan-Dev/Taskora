@@ -15,7 +15,7 @@ import {
 } from '../services/cacheService';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 
-export const checkProjectAdmin = async (projectId: string, userId: any) => {
+export const checkProjectAdmin = async (projectId: string, userId: string | object) => {
   const member = await ProjectMember.findOne({ project: projectId, user: userId });
   if (!member || (member.role !== 'Owner' && member.role !== 'Admin')) {
     throw CustomError.Forbidden('Access denied. Only project owners and admins can perform this action.');
@@ -26,7 +26,7 @@ export const checkProjectAdmin = async (projectId: string, userId: any) => {
 export const getAllProjects = async (request: FastifyRequest, reply: FastifyReply) => {
   const userId = request.user._id;
   const cacheKey = getUserProjectsKey(userId);
-  const cachedProjects = await getCache(cacheKey);
+  const cachedProjects = await getCache<unknown[]>(cacheKey);
   if (cachedProjects) {
     return customResponse(
       reply,
@@ -43,13 +43,22 @@ export const getAllProjects = async (request: FastifyRequest, reply: FastifyRepl
     })
     .select('role project status');
 
-  const projectsWithRole: any[] = memberships
-    .filter((m: any) => m.project)
-    .map((m: any) => ({
-      ...m.project.toJSON(),
-      userRole: m.role,
-      _id: m.project._id.toString(),
-    }));
+  interface PopulatedProjectDoc {
+    _id: mongoose.Types.ObjectId;
+    toJSON: () => Record<string, unknown>;
+  }
+
+  const projectsWithRole: Array<Record<string, unknown> & { userRole: string; _id: string }> =
+    memberships
+      .filter((m) => Boolean(m.project))
+      .map((m) => {
+        const proj = m.project as unknown as PopulatedProjectDoc;
+        return {
+          ...proj.toJSON(),
+          userRole: m.role,
+          _id: proj._id.toString(),
+        };
+      });
 
   const projectIds = projectsWithRole.map((p) => p._id);
 
@@ -77,7 +86,7 @@ export const getAllProjects = async (request: FastifyRequest, reply: FastifyRepl
 };
 
 export const getProject = async (request: FastifyRequest, reply: FastifyReply) => {
-  const projectId = (request.params as any).id;
+  const projectId = (request.params as { id: string }).id;
   const userId = request.user._id;
   const cacheKey = getProjectKey(projectId);
 
@@ -109,7 +118,7 @@ export const getProject = async (request: FastifyRequest, reply: FastifyReply) =
 
 export const createProject = async (request: FastifyRequest, reply: FastifyReply) => {
   const userId = request.user._id;
-  const { name, description } = request.body as any;
+  const { name, description } = request.body as { name: string; description?: string };
 
   const project = await Project.create({
     name,
@@ -138,7 +147,7 @@ export const updateProject = async (request: FastifyRequest, reply: FastifyReply
 
   const updatedProject = await Project.findByIdAndUpdate(
     project._id,
-    request.body as any,
+    request.body as Record<string, unknown>,
     { new: true, runValidators: true }
   );
 

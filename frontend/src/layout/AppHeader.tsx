@@ -5,14 +5,29 @@ import NotificationDropdown from "@/components/header/NotificationDropdown";
 import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
 import { cn } from "@/utils";
+import { Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 
 const AppHeader: React.FC = () => {
   const { t } = useTranslation("header");
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
+  const mobileInputRef = useRef<HTMLInputElement>(null);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const handleSearchSubmit = (e: React.FormEvent, isMobile = false) => {
+    e.preventDefault();
+    const ref = isMobile ? mobileInputRef : inputRef;
+    const val = ref.current?.value.trim();
+    if (val) {
+      navigate(`/search?q=${encodeURIComponent(val)}`);
+      if (isMobile) {
+        setIsMobileSearchOpen(false);
+      }
+    }
+  };
 
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
 
@@ -22,10 +37,6 @@ const AppHeader: React.FC = () => {
     } else {
       toggleMobileSidebar();
     }
-  };
-
-  const toggleApplicationMenu = () => {
-    setApplicationMenuOpen(!isApplicationMenuOpen);
   };
 
   useEffect(() => {
@@ -44,20 +55,24 @@ const AppHeader: React.FC = () => {
   }, []);
 
   return (
-    <header className="sticky top-0 z-99999 flex w-full border-gray-200 bg-white xl:border-b dark:border-gray-800 dark:bg-gray-900">
-      <div className="flex grow flex-col items-center justify-between xl:flex-row xl:px-6">
-        <div className="flex w-full items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 sm:gap-4 xl:justify-normal xl:border-b-0 xl:px-0 xl:py-4 dark:border-gray-800">
+    <header className="sticky top-0 z-40 flex w-full flex-col border-b border-gray-200 bg-white/95 backdrop-blur-xs dark:border-white/[0.07] dark:bg-[#0e0e12]/80 dark:backdrop-blur-xl">
+      {/* Main Navbar Row */}
+      <div className="flex w-full items-center justify-between px-3 py-2.5 sm:px-6 sm:py-3">
+        {/* Left Side: Sidebar Toggle + Logo (mobile/tablet) + Search Bar (tablet/desktop) */}
+        <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <button
-            className={`z-99999 flex h-10 w-10 items-center justify-center rounded-lg border-gray-200 text-gray-500 lg:h-11 lg:w-11 lg:bg-transparent xl:border dark:border-gray-800 dark:text-gray-400 dark:lg:bg-transparent ${
-              isMobileOpen ? "bg-gray-100 dark:bg-white/3" : ""
-            }`}
+            type="button"
+            className={cn(
+              "flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-white",
+              isMobileOpen && "bg-gray-100 dark:bg-white/5",
+            )}
             onClick={handleToggle}
             aria-label={t("toggleSidebar")}
           >
             {isMobileOpen ? (
               <svg
-                width="24"
-                height="24"
+                width="20"
+                height="20"
                 viewBox="0 0 24 24"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
@@ -86,95 +101,97 @@ const AppHeader: React.FC = () => {
                 />
               </svg>
             )}
-            {/* Cross Icon */}
           </button>
 
-          <Link to="/" className="xl:hidden">
+          {/* Logo visible on mobile & tablet (below xl) */}
+          <Link to="/" className="flex items-center gap-1.5 sm:gap-2 shrink-0 xl:hidden">
             <img
-              className="dark:hidden"
-              src="/images/logo/logo.svg"
-              alt="Logo"
+              className="h-6 w-6 sm:h-7 sm:w-7 object-contain"
+              src="/Taskora_logo.png"
+              alt="Taskora Logo"
             />
-            <img
-              className="hidden dark:block"
-              src="/images/logo/logo-dark.svg"
-              alt="Logo"
-            />
+            <span className="text-base sm:text-lg font-bold tracking-tight text-gray-900 dark:text-white">
+              Taskora
+            </span>
           </Link>
 
-          <button
-            onClick={toggleApplicationMenu}
-            className="z-99999 flex h-10 w-10 items-center justify-center rounded-lg text-gray-700 hover:bg-gray-100 xl:hidden dark:text-gray-400 dark:hover:bg-gray-800"
-          >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M5.99902 10.4951C6.82745 10.4951 7.49902 11.1667 7.49902 11.9951V12.0051C7.49902 12.8335 6.82745 13.5051 5.99902 13.5051C5.1706 13.5051 4.49902 12.8335 4.49902 12.0051V11.9951C4.49902 11.1667 5.1706 10.4951 5.99902 10.4951ZM17.999 10.4951C18.8275 10.4951 19.499 11.1667 19.499 11.9951V12.0051C19.499 12.8335 18.8275 13.5051 17.999 13.5051C17.1706 13.5051 16.499 12.8335 16.499 12.0051V11.9951C16.499 11.1667 17.1706 10.4951 17.999 10.4951ZM13.499 11.9951C13.499 11.1667 12.8275 10.4951 11.999 10.4951C11.1706 10.4951 10.499 11.1667 10.499 11.9951V12.0051C10.499 12.8335 11.1706 13.5051 11.999 13.5051C12.8275 13.5051 13.499 12.8335 13.499 12.0051V11.9951Z"
-                fill="currentColor"
-              />
-            </svg>
-          </button>
-
-          <div className="hidden xl:block">
-            <form>
+          {/* Search bar visible on tablet & desktop (sm and above) */}
+          <div className="hidden sm:block">
+            <form onSubmit={(e) => handleSearchSubmit(e, false)}>
               <div className="relative">
-                <span className="pointer-events-none absolute inset-s-4 top-1/2 -translate-y-1/2">
-                  <svg
-                    className="fill-gray-500 dark:fill-gray-400"
-                    width="20"
-                    height="20"
-                    viewBox="0 0 20 20"
-                    fill="none"
-                    xmlns="http://www.w3.org/2000/svg"
-                  >
-                    <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M3.04175 9.37363C3.04175 5.87693 5.87711 3.04199 9.37508 3.04199C12.8731 3.04199 15.7084 5.87693 15.7084 9.37363C15.7084 12.8703 12.8731 15.7053 9.37508 15.7053C5.87711 15.7053 3.04175 12.8703 3.04175 9.37363ZM9.37508 1.54199C5.04902 1.54199 1.54175 5.04817 1.54175 9.37363C1.54175 13.6991 5.04902 17.2053 9.37508 17.2053C11.2674 17.2053 13.003 16.5344 14.357 15.4176L17.177 18.238C17.4699 18.5309 17.9448 18.5309 18.2377 18.238C18.5306 17.9451 18.5306 17.4703 18.2377 17.1774L15.418 14.3573C16.5365 13.0033 17.2084 11.2669 17.2084 9.37363C17.2084 5.04817 13.7011 1.54199 9.37508 1.54199Z"
-                      fill=""
-                    />
-                  </svg>
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+                  <Search className="size-4 text-gray-400 dark:text-gray-500" />
                 </span>
                 <input
                   ref={inputRef}
                   type="text"
                   placeholder={t("searchPlaceholder")}
-                  className="dark:bg-dark-900 h-11 w-full rounded-lg border border-gray-200 bg-transparent py-2.5 ps-12 pe-14 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 focus:outline-hidden xl:w-107.5 dark:border-gray-800 dark:bg-white/3 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800"
+                  className="h-10 w-44 rounded-lg border border-gray-200 bg-gray-50/70 py-2 ps-10 pe-14 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 transition-all focus:border-brand-500 focus:bg-white focus:outline-none md:w-60 lg:w-72 xl:w-96 dark:border-gray-800 dark:bg-white/3 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-500 dark:focus:bg-transparent"
                 />
-                <button className="absolute inset-e-2.5 top-1/2 inline-flex -translate-y-1/2 items-center gap-0.5 rounded-lg border border-gray-200 bg-gray-50 px-1.75 py-[4.5px] text-xs tracking-[-0.2px] text-gray-500 dark:border-gray-800 dark:bg-white/3 dark:text-gray-400">
-                  <span> ⌘ </span>
-                  <span> K </span>
+                <button
+                  type="submit"
+                  aria-label="Submit search"
+                  className="absolute inset-y-1.5 right-1.5 hidden cursor-pointer items-center gap-0.5 rounded-md border border-gray-200 bg-white px-2 text-[11px] font-medium text-gray-500 shadow-xs hover:bg-gray-50 xl:inline-flex dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700"
+                >
+                  <span>⌘</span>
+                  <span>K</span>
                 </button>
               </div>
             </form>
           </div>
         </div>
-        <div
-          className={cn(
-            "flex w-full items-center justify-between gap-4 px-5 py-4 shadow-theme-md xl:flex xl:justify-end xl:px-0 xl:shadow-none",
-            isApplicationMenuOpen ? "flex" : "hidden",
-          )}
-        >
-          <div className="flex items-center gap-2 2xsm:gap-3">
-            {/* <!-- Dark Mode Toggler --> */}
-            <ThemeToggleButton />
-            {/* <!-- Dark Mode Toggler --> */}
 
-            <NotificationDropdown />
+        {/* Right Side: Options (Mobile Search Button + Theme + Notifications + User) */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 md:gap-3 shrink-0">
+          {/* Mobile Search Toggle Button (visible only on < sm) */}
+          <button
+            type="button"
+            onClick={() => setIsMobileSearchOpen((prev) => !prev)}
+            aria-label="Toggle mobile search"
+            className={cn(
+              "flex h-9 w-9 sm:hidden cursor-pointer items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white",
+              isMobileSearchOpen && "bg-gray-100 text-brand-500 dark:bg-gray-800 dark:text-brand-400",
+            )}
+          >
+            <Search className="size-4" />
+          </button>
 
-            {/* <!-- Notification Menu Area --> */}
-          </div>
-          {/* <!-- User Area --> */}
+          {/* Dark Mode Toggle */}
+          <ThemeToggleButton />
+
+          {/* Notifications Dropdown */}
+          <NotificationDropdown />
+
+          {/* User Profile Dropdown */}
           <UserDropdown />
         </div>
       </div>
+
+      {/* Expandable Mobile Search Bar (visible on < sm when toggled) */}
+      {isMobileSearchOpen && (
+        <div className="border-t border-gray-200 bg-gray-50/80 px-3 py-2.5 sm:hidden dark:border-gray-800 dark:bg-gray-950">
+          <form onSubmit={(e) => handleSearchSubmit(e, true)}>
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                <Search className="size-4 text-gray-400 dark:text-gray-500" />
+              </span>
+              <input
+                ref={mobileInputRef}
+                type="text"
+                placeholder={t("searchPlaceholder")}
+                autoFocus
+                className="h-10 w-full rounded-lg border border-gray-200 bg-white py-2 ps-9 pe-20 text-sm text-gray-800 outline-none focus:border-brand-500 dark:border-gray-800 dark:bg-gray-900 dark:text-white/90"
+              />
+              <button
+                type="submit"
+                className="absolute inset-y-1.5 right-1.5 cursor-pointer rounded-md bg-brand-500 px-3 text-xs font-medium text-white transition-colors hover:bg-brand-600"
+              >
+                Search
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </header>
   );
 };

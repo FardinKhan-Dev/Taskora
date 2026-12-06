@@ -4,13 +4,28 @@
 
 // --- User & Auth ---
 
+export interface UserSocialLinks {
+  github?: string;
+  linkedin?: string;
+  website?: string;
+}
+
 export interface User {
   _id: string;
   name: string;
   email: string;
+  bio?: string;
+  jobTitle?: string;
+  location?: string;
+  phone?: string;
+  skills?: string[];
+  socialLinks?: UserSocialLinks;
   avatar?: string;
   role?: string;
   isVerified: boolean;
+  googleId?: string;
+  preferences?: Record<string, unknown>;
+  settings?: Record<string, unknown>;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -22,7 +37,7 @@ export interface AuthState {
 
 export interface SetCredentialsPayload {
   user: User;
-  remember: boolean;
+  remember?: boolean;
 }
 
 // --- Task ---
@@ -80,6 +95,7 @@ export interface Project {
   color?: string;
   icon?: string;
   members: ProjectMember[];
+  membersCount?: number;
   createdBy: User;
   taskCount?: number;
   completedTaskCount?: number;

@@ -9,13 +9,13 @@ const LayoutContent: React.FC = () => {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
 
   return (
-    <div className="min-h-screen xl:flex">
+    <div className="min-h-screen w-full overflow-x-clip bg-gray-50 xl:flex dark:bg-[#09090b]">
       <AppSidebar />
       <Backdrop />
 
       <div
         className={cn(
-          "flex-1 transition-[margin] duration-300 ease-in-out",
+          "min-w-0 flex-1 transition-[margin] duration-300 ease-in-out",
           isExpanded || isHovered ? "xl:ms-72.5" : "xl:ms-22.5",
           isMobileOpen ? "ms-0" : "",
         )}

@@ -1,16 +1,29 @@
 services:
+  # --- 0. Frontend Service (Nginx Production Build) ---
+  frontend:
+    container_name: task_frontend_prod
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:3000
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+    restart: always
+
   # --- 1. API Service (Production Build) ---
   api:
     container_name: task_api_prod
     # Use the default production Dockerfile
     build:
-      context: .
-    # Use the standard start command (CMD ["npm", "start"] from Dockerfile)
+      context: ./backend
+    command: npm run start:api
     ports:
       - "3000:3000"
     # Use production environment variables
     env_file:
-      - .env.production
+      - backend/.env
     environment:
       - NODE_ENV=production
     depends_on:
@@ -23,11 +36,10 @@ services:
   worker:
     container_name: task_worker_prod
     build:
-      context: .
-    # Run the worker start command directly
-    command: npm start worker # Assuming your package.json starts the worker in production
+      context: ./backend
+    command: npm run start:worker
     env_file:
-      - .env.production
+      - backend/.env
     environment:
       - NODE_ENV=production
     depends_on:

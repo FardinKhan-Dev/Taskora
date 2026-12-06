@@ -41,14 +41,21 @@ const authSlice = createSlice({
         return;
       }
 
-      state.user = user;
-      state.remember = remember;
+      const mergedUser =
+        state.user && (!user._id || state.user._id === user._id)
+          ? { ...state.user, ...user }
+          : user;
+
+      state.user = mergedUser;
+      if (remember !== undefined) {
+        state.remember = remember;
+      }
 
       if (remember === true) {
-        localStorage.setItem('user', JSON.stringify(user));
+        localStorage.setItem('user', JSON.stringify(mergedUser));
         sessionStorage.removeItem('user');
       } else if (remember === false) {
-        sessionStorage.setItem('user', JSON.stringify(user));
+        sessionStorage.setItem('user', JSON.stringify(mergedUser));
         localStorage.removeItem('user');
       }
     },

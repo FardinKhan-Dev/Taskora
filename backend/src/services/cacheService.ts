@@ -15,26 +15,36 @@ const getProjectAnalyticsKey = (projectId: string | object) => `analytics:projec
 const getProjectMembersListKey = (projectId: string | object) => `projectMembersList:${projectId.toString()}`;
 const getGlobalTeamListKey = (userId: string | object) => `globalTeamList:${userId.toString()}`;
 
-const getCache = async (key: string, expiration = DEFAULT_EXPIRY_SECONDS): Promise<any | null> => {
+const getCache = async <T = unknown>(key: string, expiration = DEFAULT_EXPIRY_SECONDS): Promise<T | null> => {
   try {
     const data = await connection.get(key);
     if (!data) return null;
 
     await connection.expire(key, expiration);
 
-    return JSON.parse(data);
+    return JSON.parse(data) as T;
   } catch (err) {
     console.error('Redis GET error:', err);
     return null;
   }
 };
 
-const setCache = (key: string, data: any, expiration = DEFAULT_EXPIRY_SECONDS) => {
-  return connection.set(key, JSON.stringify(data), 'EX', expiration);
+const setCache = async (key: string, data: unknown, expiration = DEFAULT_EXPIRY_SECONDS) => {
+  try {
+    return await connection.set(key, JSON.stringify(data), 'EX', expiration);
+  } catch (err) {
+    console.error('Redis SET error:', err);
+    return null;
+  }
 };
 
-const deleteCache = (key: string) => {
-  return connection.del(key);
+const deleteCache = async (key: string) => {
+  try {
+    return await connection.del(key);
+  } catch (err) {
+    console.error('Redis DEL error:', err);
+    return 0;
+  }
 };
 
 export {

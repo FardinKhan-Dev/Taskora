@@ -8,7 +8,7 @@ const ProjectDetailsPage: React.FC = () => {
 
   return (
     <>
-      <PageMeta title="Project Details | Task Management" description="View project tasks and progress" />
+      <PageMeta title="Project Details | Taskora" description="View project tasks and progress" />
       <ProjectDetails projectId={id!} />
     </>
   );

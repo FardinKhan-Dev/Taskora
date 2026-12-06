@@ -1,23 +1,28 @@
-import React from 'react';
-import { useForm } from 'react-hook-form';
-import { Briefcase, X } from 'lucide-react';
-import { motion, type Variants } from 'framer-motion';
-import { zodResolver } from '@hookform/resolvers/zod';
-import toast from 'react-hot-toast';
-import { useCreateProjectMutation } from '../../features/projects/projectsApi';
-import { createProjectSchema, type CreateProjectInput } from '../../utils/schemas/projectSchema';
-
-const itemVariants: Variants = {
-  hidden: { opacity: 0, y: 10 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.3 } },
-};
+import React from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import toast from "react-hot-toast";
+import { Briefcase, X } from "lucide-react";
+import {
+  FormModalFooter,
+  FormModalHeader,
+  MODAL_CARD_CLASS,
+  MODAL_INPUT_CLASS,
+  MODAL_LABEL_CLASS,
+} from "@/components/common/FormModalShell";
+import { useCreateProjectMutation } from "@/features/projects/projectsApi";
+import {
+  createProjectSchema,
+  type CreateProjectInput,
+} from "@/utils/schemas/projectSchema";
 
 export interface CreateProjectFormProps {
   onClose: () => void;
 }
 
 const CreateProjectForm: React.FC<CreateProjectFormProps> = ({ onClose }) => {
-  const [createProject, { isLoading, isError, error }] = useCreateProjectMutation();
+  const [createProject, { isLoading, isError, error }] =
+    useCreateProjectMutation();
 
   const {
     register,
@@ -27,147 +32,106 @@ const CreateProjectForm: React.FC<CreateProjectFormProps> = ({ onClose }) => {
     formState: { errors },
   } = useForm<CreateProjectInput>({
     defaultValues: {
-      name: '',
-      description: '',
+      name: "",
+      description: "",
     },
     resolver: zodResolver(createProjectSchema),
   });
 
-  const nameValue = watch('name') || '';
-  const descriptionValue = watch('description') || '';
+  const nameValue = watch("name") || "";
+  const descriptionValue = watch("description") || "";
 
   const onSubmit = async (data: CreateProjectInput) => {
     try {
       await createProject(data).unwrap();
       toast.success(`Project "${data.name}" created successfully!`);
       onClose();
-    } catch (err: any) {
-      console.error('Failed to create project:', err);
-      const message = err?.data?.message || 'Failed to create project.';
+    } catch (err: unknown) {
+      const message =
+        (err as { data?: { message?: string } })?.data?.message ||
+        "Failed to create project.";
       toast.error(message);
     }
   };
 
   return (
-    <div className="w-full max-w-[700px] mx-auto bg-[#F9FAFB] dark:bg-[#181A23] rounded-2xl overflow-hidden">
-      {/* Header Section */}
-      <div className="px-6 pt-5 pb-4 border-b border-gray-200 dark:border-gray-700">
-        <h4 className="text-xl font-medium text-gray-900 dark:text-white mb-1">
-          Create New Project
-        </h4>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Define your project and start collaborating with your team.
-        </p>
-      </div>
+    <div className={`${MODAL_CARD_CLASS} max-w-[680px]`}>
+      <FormModalHeader
+        title="Create New Project"
+        subtitle="Define your project and start collaborating with your team."
+        onClose={onClose}
+      />
 
-      {/* Form Body */}
-      <motion.form
-        onSubmit={handleSubmit(onSubmit)}
-        className="px-6 py-5"
-        initial="hidden"
-        animate="visible"
-        variants={{
-          visible: {
-            transition: {
-              staggerChildren: 0.06,
-            },
-          },
-        }}
-      >
+      <form onSubmit={handleSubmit(onSubmit)} className="px-5 py-5 sm:px-6">
         <div className="space-y-4">
           {/* Project Name */}
-          <motion.div variants={itemVariants}>
-            <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1.5">
-              Project Name <span className="text-red-500">*</span>
+          <div>
+            <label className={MODAL_LABEL_CLASS}>
+              Project Name <span className="text-error-500">*</span>
             </label>
             <div className="relative">
               <input
                 type="text"
                 placeholder="E.g., Q4 Marketing Campaign"
                 maxLength={100}
-                {...register('name')}
-                className="w-full px-3 py-2.5 bg-white dark:bg-[#22232D] text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-400 pr-10 text-sm"
+                {...register("name")}
+                className={`${MODAL_INPUT_CLASS} pr-10`}
               />
               {nameValue && (
                 <button
                   type="button"
-                  onClick={() => setValue('name', '')}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 bg-gray-200 dark:bg-gray-600 rounded-full p-1"
+                  onClick={() => setValue("name", "")}
+                  aria-label="Clear project name"
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-full bg-gray-200 p-1 text-gray-500 transition hover:bg-gray-300 hover:text-gray-700 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="size-3" />
                 </button>
               )}
             </div>
-            {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name.message}</p>}
-          </motion.div>
-
-          {/* Description Field */}
-          <motion.div variants={itemVariants}>
-            <label className="block text-sm text-gray-700 dark:text-gray-300 mb-1.5">
-              Project Goal/Description
-            </label>
-            <div className="relative">
-              <textarea
-                placeholder="Briefly describe the overall goal of this project..."
-                maxLength={500}
-                rows={4}
-                {...register('description')}
-                className="w-full px-3 py-2.5 bg-white dark:bg-[#22232D] text-gray-900 dark:text-white rounded-lg border border-gray-300 dark:border-transparent focus:border-blue-500 focus:outline-none placeholder:text-gray-400 resize-none text-sm"
-              />
-            </div>
-            {errors.description && (
-              <p className="text-xs text-red-500 mt-1">{errors.description.message}</p>
+            {errors.name && (
+              <p className="mt-1 text-theme-xs text-error-600 dark:text-error-500">
+                {errors.name.message}
+              </p>
             )}
-          </motion.div>
+          </div>
+
+          {/* Description */}
+          <div>
+            <label className={MODAL_LABEL_CLASS}>
+              Project Goal / Description
+            </label>
+            <textarea
+              placeholder="Briefly describe the overall goal of this project..."
+              maxLength={500}
+              rows={4}
+              {...register("description")}
+              className={`${MODAL_INPUT_CLASS} resize-none`}
+            />
+            {errors.description && (
+              <p className="mt-1 text-theme-xs text-error-600 dark:text-error-500">
+                {errors.description.message}
+              </p>
+            )}
+          </div>
         </div>
 
-        {/* Error Messages */}
         {isError && (
-          <div className="mt-3">
-            <p className="text-sm text-red-500">
-              Server Error: {(error as any)?.data?.message || 'Could not create project.'}
-            </p>
-          </div>
+          <p className="mt-3 text-theme-sm text-error-600 dark:text-error-500">
+            Server Error:{" "}
+            {(error as { data?: { message?: string } })?.data?.message ||
+              "Could not create project."}
+          </p>
         )}
 
-        {/* Divider */}
-        <div className="h-px bg-gray-200 dark:bg-gray-700 my-4" />
-
-        {/* Bottom Section */}
-        <div className="flex items-center justify-between gap-4 flex-wrap">
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Name: <span className="text-gray-400 dark:text-gray-500">{nameValue.length}/100</span>{' '}
-            • Description:{' '}
-            <span className="text-gray-400 dark:text-gray-500">{descriptionValue.length}/500</span>
-          </p>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isLoading}
-              className="px-5 py-2 text-sm font-medium text-gray-700 dark:text-white bg-transparent border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              Cancel
-            </button>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="px-5 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-            >
-              {isLoading ? (
-                <>Creating...</>
-              ) : (
-                <>
-                  <Briefcase className="w-4 h-4" />
-                  Create Project
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-      </motion.form>
+        <FormModalFooter
+          metaText={`Name: ${nameValue.length}/100 | Description: ${descriptionValue.length}/500`}
+          onClose={onClose}
+          isSubmitting={isLoading}
+          submitLabel="Create Project"
+          submittingLabel="Creating..."
+          submitIcon={<Briefcase className="size-4" />}
+        />
+      </form>
     </div>
   );
 };

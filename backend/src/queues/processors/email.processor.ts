@@ -26,8 +26,8 @@ export const emailProcessor = async (job: Job) => {
         });
 
         return { status: 'Welcome Email sent successfully.' };
-      } catch (error: any) {
-        if (error.message.includes('SMTP temporary failure')) {
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes('SMTP temporary failure')) {
           throw error;
         } else {
           throw error;
@@ -47,8 +47,8 @@ export const emailProcessor = async (job: Job) => {
           },
         });
         return { status: 'Verification Email sent successfully.' };
-      } catch (error: any) {
-        if (error.message.includes('SMTP temporary failure')) {
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes('SMTP temporary failure')) {
           throw error;
         } else {
           throw error;
@@ -68,8 +68,8 @@ export const emailProcessor = async (job: Job) => {
           },
         });
         return { status: 'Reset Password Email sent successfully.' };
-      } catch (error: any) {
-        if (error.message.includes('SMTP temporary failure')) {
+      } catch (error: unknown) {
+        if (error instanceof Error && error.message.includes('SMTP temporary failure')) {
           throw error;
         } else {
           throw error;

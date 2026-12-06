@@ -1,7 +1,14 @@
+import dns from 'dns';
+import net from 'net';
 import dotenv from 'dotenv';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 import { Readable } from 'stream';
 import CustomError from '../utils/customError';
+
+dns.setDefaultResultOrder('ipv4first');
+if (typeof net.setDefaultAutoSelectFamily === 'function') {
+  net.setDefaultAutoSelectFamily(false);
+}
 
 dotenv.config({ path: './.env' });
 
@@ -22,6 +29,7 @@ const uploadFile = async (
       overwrite: !!publicId,
       public_id: publicId || undefined,
       resource_type: 'auto' as const,
+      timeout: 60000,
       transformation: [{ width: 200, height: 200, crop: 'fill', gravity: 'face' }],
     };
 
@@ -40,22 +48,30 @@ const uploadFile = async (
     }
 
     throw new CustomError('Invalid input type for Cloudinary upload', 400);
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Cloudinary Upload Error:', error);
-    throw new CustomError(`Cloudinary Upload Failed: ${error?.message || error}`, 500);
+    const errObj = error as { message?: string; code?: string; error?: { message?: string; code?: string } };
+    const errMsg =
+      errObj?.message ||
+      errObj?.error?.message ||
+      errObj?.error?.code ||
+      errObj?.code ||
+      'Network error while connecting to Cloudinary';
+    throw new CustomError(`Cloudinary Upload Failed: ${errMsg}`, 500);
   }
 };
 
-const deleteFile = async (publicId: string | null): Promise<any> => {
+const deleteFile = async (publicId: string | null): Promise<{ result: string }> => {
   try {
     if (!publicId || publicId.includes('default.png')) {
       return { result: 'not found or default' };
     }
 
     const result = await cloudinary.uploader.destroy(publicId);
-    return result;
-  } catch (error: any) {
-    console.error('Cloudinary Deletion Error:', error?.message || error);
+    return result as { result: string };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('Cloudinary Deletion Error:', message);
     return { result: 'deletion failed' };
   }
 };
@@ -64,7 +80,7 @@ const getPublicIdFromUrl = (url?: string | null): string | null => {
   if (!url || url.includes('profile.png')) return null;
   const parts = url.split('/upload/');
   if (parts.length < 2) return null;
-  return parts[1].split('.')[0];
+  return decodeURIComponent(parts[1].replace(/^v\d+\//, '').split('.')[0]);
 };
 
 export { uploadFile, deleteFile, getPublicIdFromUrl };

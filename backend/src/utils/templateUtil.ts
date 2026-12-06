@@ -9,20 +9,25 @@ const templateCache: Record<string, handlebars.TemplateDelegate> = {};
 const TEMPLATES_DIR = path.resolve('src', 'templates');
 
 const getTemplate = async (templateName: string): Promise<handlebars.TemplateDelegate> => {
-  if (templateCache[templateName]) {
-    return templateCache[templateName];
+  const safeName = path.basename(templateName);
+  if (!safeName.endsWith('.hbs')) {
+    throw new Error(`Invalid email template requested: ${templateName}`);
   }
 
-  const filePath = path.join(TEMPLATES_DIR, templateName);
+  if (templateCache[safeName]) {
+    return templateCache[safeName];
+  }
+
+  const filePath = path.join(TEMPLATES_DIR, safeName);
 
   try {
     const source = await fs.readFile(filePath, 'utf-8');
     const template = handlebars.compile(source);
-    templateCache[templateName] = template;
+    templateCache[safeName] = template;
     return template;
   } catch (error) {
-    console.error(`Error loading email template ${templateName}:`, error);
-    throw new Error(`Failed to load email template: ${templateName}`);
+    console.error(`Error loading email template ${safeName}:`, error);
+    throw new Error(`Failed to load email template: ${safeName}`, { cause: error });
   }
 };
 
@@ -33,9 +38,18 @@ export const renderTemplate = async (
   const template = await getTemplate(templateName);
 
   const defaultData = {
+    appName: 'Taskora',
+    appTagline: 'Plan Smart with AI.',
     currentYear: new Date().getFullYear(),
     appUrl: process.env.FRONTEND_URL || 'http://localhost:5173',
   };
 
-  return template({ ...defaultData, ...data });
+  const resolvedName = (data.userName || data.name || 'there') as string;
+
+  return template({
+    ...defaultData,
+    ...data,
+    userName: resolvedName,
+    name: resolvedName,
+  });
 };

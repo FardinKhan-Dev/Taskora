@@ -1,4 +1,4 @@
-import type { FastifyRequest, FastifyReply, FastifyInstance } from 'fastify';
+import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { Server as SocketIOServer } from 'socket.io';
 import type { Redis } from 'ioredis';
 import type mongoose from 'mongoose';
@@ -17,17 +17,24 @@ export interface IUserPayload {
   preferences?: Record<string, unknown>;
 }
 
+export interface IGoogleOAuth2Namespace {
+  generateAuthorizationUri: (request: FastifyRequest, reply: FastifyReply) => Promise<string>;
+  getAccessTokenFromAuthorizationCodeFlow: (
+    request: FastifyRequest
+  ) => Promise<{ token: { access_token: string } }>;
+}
+
 declare module 'fastify' {
   interface FastifyRequest {
-    user?: IUser | IUserPayload | any;
+    user: IUser;
     cookies: Record<string, string | undefined>;
-    projectMember?: IProjectMember | any;
-    task?: ITask | any;
-    project?: IProject | any;
+    projectMember?: IProjectMember;
+    task: ITask;
+    project: IProject;
   }
 
   interface FastifyReply {
-    customResponse: (statusCode: number, message: string, data?: any) => FastifyReply;
+    customResponse: (statusCode: number, message: string, data?: unknown) => FastifyReply;
   }
 
   interface FastifyInstance {
@@ -35,7 +42,7 @@ declare module 'fastify' {
     redisSubscriber?: Redis;
     redis?: Redis;
     authenticate?: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
-    googleOAuth2?: any;
+    googleOAuth2?: IGoogleOAuth2Namespace;
   }
 }
 

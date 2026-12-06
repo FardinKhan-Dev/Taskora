@@ -5,7 +5,7 @@ import { Queue } from 'bullmq';
 export const scheduleTaskReminder = async (
   taskId: string | object,
   reminderTime: Date,
-  data: any
+  data: Record<string, unknown>
 ) => {
   const delay = reminderTime.getTime() - Date.now();
   const jobId = `reminder:${taskId.toString()}`;

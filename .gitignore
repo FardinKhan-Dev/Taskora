@@ -48,6 +48,10 @@ web_modules/
 # TypeScript cache
 *.tsbuildinfo
 
+# Playwright
+test-results/
+playwright-report/
+
 # Optional npm cache directory
 .npm
 
@@ -132,5 +136,12 @@ dist
 # Project analysis (personal notes)
 project_analysis.md
 CASE_STUDY.md
+
+# Private interview preparation notes & spoken scripts
+/docs/interview-prep/
+/docs/prep/
+
+# Local seed scripts
+/backend/src/scripts/seedDemoData.ts
 
 free-react-tailwind-admin-dashboard-main/

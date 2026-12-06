@@ -19,10 +19,10 @@ export const verifyJWT = async (request: FastifyRequest, _reply?: FastifyReply):
     throw CustomError.Unauthorized('You are not logged in. Please log in to get access.');
   }
 
-  let decoded: any;
+  let decoded: { id: string };
   try {
-    decoded = verifyToken(token, 'access');
-  } catch (err) {
+    decoded = verifyToken(token, 'access') as { id: string };
+  } catch {
     throw CustomError.Unauthorized('Invalid or expired token.');
   }
 

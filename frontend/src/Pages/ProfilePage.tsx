@@ -1,50 +1,122 @@
-import React, { useState, useEffect, lazy, Suspense } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import {
   useGetUserProfileQuery,
   useUpdateUserProfileMutation,
-  useUploadUserAvatarMutation
-} from '@/features/user/userApi';
-import toast from 'react-hot-toast';
+  useUploadUserAvatarMutation,
+} from "@/features/user/userApi";
+import toast from "react-hot-toast";
 import {
-  Loader2, Upload, Mail, Calendar, CheckCircle, Settings, Book
-} from 'lucide-react';
-import { motion } from 'framer-motion';
-import { useDispatch } from 'react-redux';
-import { Modal } from '@/components/ui/reusableComponents';
-import { setCredentials } from '@/features/auth/authSlice';
-import PageMeta from '@/components/common/PageMeta';
+  Loader2,
+  Upload,
+  Mail,
+  Calendar,
+  CheckCircle,
+  Book,
+  Camera,
+  Briefcase,
+  MapPin,
+  Phone,
+  Globe,
+  Shield,
+  KeyRound,
+  Clock,
+  Plus,
+  X,
+  ExternalLink,
+  Sparkles,
+  Link2,
+} from "lucide-react";
+import { motion } from "framer-motion";
+import { useDispatch } from "react-redux";
+import { Modal } from "@/components/ui/reusableComponents";
+import { setCredentials } from "@/features/auth/authSlice";
+import PageMeta from "@/components/common/PageMeta";
+import PageBreadcrumb from "@/components/common/PageBreadCrumb";
 
-const LazySettingsPage = lazy(() => import('@/Pages/SettingsPage'));
+const LazyChangePasswordForm = lazy(
+  () => import("@/components/user/ChangePasswordForm"),
+);
+
+interface ProfileFormState {
+  name: string;
+  bio: string;
+  jobTitle: string;
+  location: string;
+  phone: string;
+  skills: string[];
+  socialLinks: {
+    github: string;
+    linkedin: string;
+    website: string;
+  };
+}
+
+const normalizeUrl = (url: string) => {
+  const trimmed = url.trim();
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+};
 
 const ProfilePage: React.FC = () => {
   const { data, isLoading, isError } = useGetUserProfileQuery();
-  const [updateProfile, { isLoading: isUpdating }] = useUpdateUserProfileMutation();
-  const [uploadAvatar, { isLoading: isUploading }] = useUploadUserAvatarMutation();
+  const [updateProfile, { isLoading: isUpdating }] =
+    useUpdateUserProfileMutation();
+  const [uploadAvatar, { isLoading: isUploading }] =
+    useUploadUserAvatarMutation();
 
   const user = (data?.data as any)?.user;
-  
-  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const dispatch = useDispatch();
 
-  const [formData, setFormData] = useState({
-    name: '',
-    bio: '',
+  const [formData, setFormData] = useState<ProfileFormState>({
+    name: "",
+    bio: "",
+    jobTitle: "",
+    location: "",
+    phone: "",
+    skills: [],
+    socialLinks: {
+      github: "",
+      linkedin: "",
+      website: "",
+    },
   });
 
+  const [skillInput, setSkillInput] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  const getValidAvatar = (avatar?: string) => {
+    if (!avatar || avatar === "profile.png") return "";
+    return avatar;
+  };
+
+  const buildInitialForm = (u: any): ProfileFormState => ({
+    name: u?.name || "",
+    bio: u?.bio || "",
+    jobTitle: u?.jobTitle || "",
+    location: u?.location || "",
+    phone: u?.phone || "",
+    skills: Array.isArray(u?.skills) ? u.skills : [],
+    socialLinks: {
+      github: u?.socialLinks?.github || "",
+      linkedin: u?.socialLinks?.linkedin || "",
+      website: u?.socialLinks?.website || "",
+    },
+  });
 
   // Load user data
   useEffect(() => {
     if (user) {
-      setFormData({
-        name: user.name || '',
-        bio: user.bio || '',
-      });
-      setPreviewUrl(user.avatar || '');
+      setFormData(buildInitialForm(user));
+      if (!file) {
+        setPreviewUrl(getValidAvatar(user.avatar));
+      }
     }
-  }, [user]);
+  }, [user, file]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0];
@@ -59,229 +131,691 @@ const ProfilePage: React.FC = () => {
   const handleUpload = async () => {
     if (!file) return;
     const uploadData = new FormData();
-    uploadData.append('avatar', file);
+    uploadData.append("avatar", file);
     try {
-      await uploadAvatar(uploadData).unwrap();
-      toast.success('Avatar updated!');
+      const response = await uploadAvatar(uploadData).unwrap();
+      const updatedUser = (response.data as any)?.user;
+      if (updatedUser) {
+        dispatch(setCredentials({ user: updatedUser, remember: true }));
+        setPreviewUrl(getValidAvatar(updatedUser.avatar));
+      }
+      toast.success("Avatar updated!");
       setFile(null);
-      const input = document.getElementById('avatar-upload') as HTMLInputElement;
-      if (input) input.value = '';
-    } catch {
-      toast.error('Upload failed');
+      const input = document.getElementById("avatar-upload") as HTMLInputElement;
+      if (input) input.value = "";
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Avatar upload failed");
     }
   };
 
+  const handleAddSkill = () => {
+    const trimmed = skillInput.trim();
+    if (!trimmed) return;
+    if (formData.skills.length >= 20) {
+      toast.error("Maximum 20 skills allowed.");
+      return;
+    }
+    if (
+      formData.skills.some((s) => s.toLowerCase() === trimmed.toLowerCase())
+    ) {
+      setSkillInput("");
+      return;
+    }
+    setFormData((prev) => ({
+      ...prev,
+      skills: [...prev.skills, trimmed],
+    }));
+    setSkillInput("");
+  };
+
+  const handleRemoveSkill = (skillToRemove: string) => {
+    setFormData((prev) => ({
+      ...prev,
+      skills: prev.skills.filter((s) => s !== skillToRemove),
+    }));
+  };
+
+  const initialForm = buildInitialForm(user);
+  const hasFormChanges =
+    JSON.stringify(formData) !== JSON.stringify(initialForm);
+  const hasChanges = hasFormChanges || Boolean(file);
+
   const handleSave = async () => {
     try {
-      const response = await updateProfile(formData).unwrap();
-      const updatedUser = (response.data as any).user;
-      dispatch(setCredentials({ user: updatedUser, remember: true }));
-      toast.success('Profile updated!');
+      let latestUser = user;
+
+      // Upload selected avatar first if user picked a new file
+      if (file) {
+        const uploadData = new FormData();
+        uploadData.append("avatar", file);
+        const avatarRes = await uploadAvatar(uploadData).unwrap();
+        if ((avatarRes.data as any)?.user) {
+          latestUser = (avatarRes.data as any).user;
+          setPreviewUrl(getValidAvatar(latestUser.avatar));
+        }
+        setFile(null);
+        const input = document.getElementById(
+          "avatar-upload",
+        ) as HTMLInputElement;
+        if (input) input.value = "";
+      }
+
+      // Update profile fields if changed
+      if (hasFormChanges) {
+        const response = await updateProfile(formData as any).unwrap();
+        if ((response.data as any)?.user) {
+          latestUser = (response.data as any).user;
+        }
+      }
+
+      if (latestUser) {
+        dispatch(setCredentials({ user: latestUser, remember: true }));
+      }
+
+      toast.success("Profile updated!");
       setIsEditing(false);
-    } catch {
-      toast.error('Save failed');
+    } catch (err: any) {
+      toast.error(err?.data?.message || "Save failed");
     }
   };
 
   const handleCancel = () => {
     setIsEditing(false);
     setFile(null);
-    setPreviewUrl(user.avatar || '');
-    setFormData({
-      name: user.name || '',
-      bio: user.bio || '',
+    setSkillInput("");
+    setPreviewUrl(getValidAvatar(user?.avatar));
+    setFormData(buildInitialForm(user));
+    const input = document.getElementById("avatar-upload") as HTMLInputElement;
+    if (input) input.value = "";
+  };
+
+  const formatDate = (dateStr?: string) => {
+    if (!dateStr) return "N/A";
+    return new Date(dateStr).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
     });
   };
 
-  const hasChanges = JSON.stringify(formData) !== JSON.stringify({
-    name: user?.name || '',
-    bio: user?.bio || '',
-  });
-
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-[calc(100vh-100px)]">
-        <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
+      <div className="flex h-[calc(100vh-160px)] items-center justify-center">
+        <Loader2 className="size-8 animate-spin text-brand-500" />
       </div>
     );
   }
 
   if (isError || !user) {
     return (
-      <div className="flex items-center justify-center h-[calc(100vh-100px)] text-red-600 dark:text-red-400">
-        Failed to load profile.
+      <div className="rounded-2xl border border-gray-200 bg-white p-12 text-center shadow-theme-xs dark:border-gray-800 dark:bg-gray-900">
+        <p className="text-theme-sm font-semibold text-error-600 dark:text-error-400">
+          Failed to load profile. Please try refreshing.
+        </p>
       </div>
     );
   }
 
+  const isGoogleUser = Boolean(user.googleId);
+  const socialItems = [
+    {
+      key: "github" as const,
+      label: "GitHub",
+      placeholder: "https://github.com/username",
+      value: user.socialLinks?.github || "",
+    },
+    {
+      key: "linkedin" as const,
+      label: "LinkedIn",
+      placeholder: "https://linkedin.com/in/username",
+      value: user.socialLinks?.linkedin || "",
+    },
+    {
+      key: "website" as const,
+      label: "Portfolio / Website",
+      placeholder: "https://yourwebsite.com",
+      value: user.socialLinks?.website || "",
+    },
+  ];
+  const hasAnySocial = socialItems.some((item) => Boolean(item.value));
+
   return (
     <>
-      <PageMeta title="Profile | Task Management" description="Manage your profile and settings" />
+      <PageMeta
+        title="Profile | Taskora"
+        description="Manage your profile, professional details, and account security"
+      />
+      <PageBreadcrumb pageTitle="Profile" />
 
-      {/* HEADER */}
-      <div className="p-8 border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-white/[0.03] shadow-sm rounded-t-2xl">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
-            {/* Avatar */}
-            <div className="relative group">
-              <img
-                src={ previewUrl || user.avatar || "https://ui-avatars.com/api/?name=" + user.name }
-                alt="Profile"
-                className="w-28 h-28 rounded-full object-cover border-4 border-gray-50 dark:border-gray-800 shadow-xl"
-              />
-              {isEditing && (
-                <label
-                  htmlFor="avatar-upload"
-                  className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center cursor-pointer"
-                >
-                  <Upload className="w-6 h-6 text-white" />
-                </label>
-              )}
-              <input
-                id="avatar-upload"
-                type="file"
-                accept="image/*"
-                onChange={handleFileChange}
-                className="hidden"
-                disabled={!isEditing}
-              />
-            </div>
+      <div className="space-y-6">
+        {/* PROFILE HEADER CARD */}
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col items-center gap-4 text-center sm:flex-row sm:text-left">
+              {/* Avatar */}
+              <div className="relative group size-24 shrink-0">
+                <img
+                  src={
+                    previewUrl ||
+                    getValidAvatar(user.avatar) ||
+                    "https://ui-avatars.com/api/?name=" +
+                      encodeURIComponent(user.name || "User")
+                  }
+                  alt="Profile"
+                  className="size-full rounded-2xl object-cover ring-4 ring-gray-100 shadow-theme-xs dark:ring-gray-800"
+                />
+                {isEditing && (
+                  <label
+                    htmlFor="avatar-upload"
+                    title="Change Avatar"
+                    className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-2xl bg-black/45 text-white opacity-90 transition sm:opacity-0 sm:group-hover:opacity-100"
+                  >
+                    <Camera className="size-6" />
+                  </label>
+                )}
+                <input
+                  id="avatar-upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                  disabled={!isEditing}
+                />
+              </div>
 
-            {/* User Info */}
-            <div className="flex-1 min-w-0">
-              <h1 className="text-2xl font-bold text-gray-900 dark:text-white/90">
+              {/* User Info */}
+              <div className="min-w-0">
                 {isEditing ? (
                   <input
                     value={formData.name}
-                    onChange={(e: any) => setFormData({ ...formData, name: e.target.value })}
-                    className="text-2xl font-bold bg-transparent border-b-2 border-brand-500 focus:outline-none w-auto max-w-xs"
-                    autoFocus
+                    onChange={(e) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    placeholder="Your Name"
+                    className="w-full rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-lg font-bold text-gray-800 outline-none focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                   />
                 ) : (
-                  user.name
+                  <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                    <h1 className="text-xl font-bold text-gray-800 sm:text-2xl dark:text-white/90">
+                      {user.name}
+                    </h1>
+                    {user.role && (
+                      <span className="inline-flex items-center rounded-full bg-brand-50 px-2.5 py-0.5 text-theme-xs font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                        {user.role}
+                      </span>
+                    )}
+                  </div>
                 )}
-              </h1>
-              <div className="flex items-center gap-2 mt-2 text-sm font-medium text-gray-500 dark:text-gray-400">
-                <Mail className="w-4 h-4 text-brand-500" />
-                <span>{user.email}</span>
-                {user.isVerified && (
-                  <span className="flex items-center gap-1 text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-500/10 px-2 py-0.5 rounded-full ml-2">
-                    <CheckCircle className="w-4 h-4" />
-                    Verified
-                  </span>
+
+                {!isEditing && user.jobTitle && (
+                  <p className="mt-1 text-theme-sm font-medium text-gray-600 dark:text-gray-300">
+                    {user.jobTitle}
+                  </p>
                 )}
+
+                <div className="mt-2 flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                  <div className="flex items-center gap-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                    <Mail className="size-3.5 text-brand-500" />
+                    <span>{user.email}</span>
+                  </div>
+
+                  {!isEditing && user.location && (
+                    <div className="flex items-center gap-1 text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                      <MapPin className="size-3.5 text-gray-400" />
+                      <span>{user.location}</span>
+                    </div>
+                  )}
+
+                  {user.isVerified && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2 py-0.5 text-[11px] font-medium text-success-600 dark:bg-success-500/10 dark:text-success-400">
+                      <CheckCircle className="size-3" />
+                      Verified
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-end">
+              {isEditing ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleCancel}
+                    className="w-full cursor-pointer rounded-lg border border-gray-200 bg-white px-4 py-2 text-theme-sm font-medium text-gray-700 transition hover:bg-gray-50 sm:w-auto dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-white/5"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSave}
+                    disabled={!hasChanges || isUpdating || isUploading}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-500 px-5 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:opacity-50 sm:w-auto"
+                  >
+                    {isUpdating || isUploading ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      "Save Changes"
+                    )}
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(true)}
+                  className="inline-flex cursor-pointer items-center justify-center rounded-lg bg-brand-500 px-5 py-2 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600"
+                >
+                  Edit Profile
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Avatar Upload Action Banner */}
+          {file && isEditing && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-5 flex flex-col gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3.5 sm:flex-row sm:items-center sm:justify-between dark:border-gray-800 dark:bg-gray-800/50"
+            >
+              <span className="truncate text-theme-xs font-medium text-gray-600 dark:text-gray-300">
+                Selected image: {file.name}
+              </span>
+              <button
+                type="button"
+                onClick={handleUpload}
+                disabled={isUploading}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success-500 px-3.5 py-1.5 text-xs font-medium text-white shadow-theme-xs transition hover:bg-success-600 disabled:opacity-50"
+              >
+                {isUploading ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <Upload className="size-3.5" />
+                )}
+                Upload Avatar
+              </button>
+            </motion.div>
+          )}
+        </div>
+
+        {/* MAIN 2-COLUMN GRID */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          {/* LEFT COLUMN: Personal & Professional Details */}
+          <div className="space-y-6 lg:col-span-2">
+            {/* PERSONAL & PROFESSIONAL INFO CARD */}
+            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+              <h2 className="mb-5 text-base font-bold text-gray-800 dark:text-white/90">
+                Personal & Professional Information
+              </h2>
+
+              <div className="space-y-5">
+                {/* Bio */}
+                <div>
+                  <label className="mb-2 flex items-center gap-1.5 text-theme-xs font-medium text-gray-700 dark:text-gray-300">
+                    <Book className="size-4 text-brand-500" />
+                    About / Bio
+                  </label>
+                  {isEditing ? (
+                    <textarea
+                      value={formData.bio}
+                      onChange={(e) =>
+                        setFormData({ ...formData, bio: e.target.value })
+                      }
+                      rows={4}
+                      maxLength={500}
+                      placeholder="Share a short bio or description about your role..."
+                      className="w-full rounded-xl border border-gray-200 bg-gray-50 p-3.5 text-theme-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white dark:placeholder:text-gray-500"
+                    />
+                  ) : (
+                    <div className="rounded-xl border border-gray-100 bg-gray-50/70 p-4 dark:border-gray-800 dark:bg-gray-800/40">
+                      <p className="whitespace-pre-wrap text-theme-sm leading-relaxed text-gray-600 dark:text-gray-300">
+                        {user.bio || (
+                          <span className="italic text-gray-400 dark:text-gray-500">
+                            No bio provided yet. Click &quot;Edit Profile&quot; to
+                            add one.
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Professional Fields Grid */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {/* Job Title */}
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1.5 text-theme-xs font-medium text-gray-700 dark:text-gray-300">
+                      <Briefcase className="size-3.5 text-brand-500" />
+                      Job Title
+                    </label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={formData.jobTitle}
+                        onChange={(e) =>
+                          setFormData({ ...formData, jobTitle: e.target.value })
+                        }
+                        placeholder="e.g. Full Stack Developer"
+                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-theme-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    ) : (
+                      <div className="rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-2.5 text-theme-sm text-gray-700 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-200">
+                        {user.jobTitle || (
+                          <span className="italic text-gray-400">Not set</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Location */}
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1.5 text-theme-xs font-medium text-gray-700 dark:text-gray-300">
+                      <MapPin className="size-3.5 text-brand-500" />
+                      Location
+                    </label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={formData.location}
+                        onChange={(e) =>
+                          setFormData({ ...formData, location: e.target.value })
+                        }
+                        placeholder="e.g. New Delhi, India"
+                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-theme-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    ) : (
+                      <div className="rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-2.5 text-theme-sm text-gray-700 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-200">
+                        {user.location || (
+                          <span className="italic text-gray-400">Not set</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Phone */}
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1.5 text-theme-xs font-medium text-gray-700 dark:text-gray-300">
+                      <Phone className="size-3.5 text-brand-500" />
+                      Phone
+                    </label>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        value={formData.phone}
+                        onChange={(e) =>
+                          setFormData({ ...formData, phone: e.target.value })
+                        }
+                        placeholder="e.g. +91 98765 43210"
+                        className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2.5 text-theme-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                    ) : (
+                      <div className="rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-2.5 text-theme-sm text-gray-700 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-200">
+                        {user.phone || (
+                          <span className="italic text-gray-400">Not set</span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Email (Read-Only) */}
+                  <div>
+                    <label className="mb-1.5 flex items-center gap-1.5 text-theme-xs font-medium text-gray-700 dark:text-gray-300">
+                      <Mail className="size-3.5 text-brand-500" />
+                      Email Address
+                    </label>
+                    <div className="truncate rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-2.5 text-theme-sm text-gray-700 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-200">
+                      {user.email}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* SKILLS & SOCIAL LINKS CARD */}
+            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+              <div className="space-y-6">
+                {/* Skills */}
+                <div>
+                  <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-gray-800 dark:text-white/90">
+                    <Sparkles className="size-4 text-brand-500" />
+                    Skills & Expertise
+                  </h3>
+
+                  {isEditing && (
+                    <div className="mb-3 flex gap-2">
+                      <input
+                        type="text"
+                        value={skillInput}
+                        onChange={(e) => setSkillInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddSkill();
+                          }
+                        }}
+                        placeholder="Add a skill (e.g. React, Node.js, UI Design)"
+                        className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3.5 py-2 text-theme-sm text-gray-800 outline-none focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddSkill}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-brand-500 px-3.5 py-2 text-theme-xs font-semibold text-white transition hover:bg-brand-600"
+                      >
+                        <Plus className="size-4" />
+                        Add
+                      </button>
+                    </div>
+                  )}
+
+                  {(isEditing ? formData.skills : user.skills || []).length >
+                  0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {(isEditing ? formData.skills : user.skills || []).map(
+                        (skill: string) => (
+                          <span
+                            key={skill}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-3 py-1.5 text-theme-xs font-medium text-brand-600 dark:bg-brand-500/15 dark:text-brand-400"
+                          >
+                            <span>{skill}</span>
+                            {isEditing && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveSkill(skill)}
+                                aria-label={`Remove ${skill}`}
+                                className="cursor-pointer rounded-full p-0.5 hover:bg-brand-100 dark:hover:bg-brand-500/20"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            )}
+                          </span>
+                        ),
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-theme-sm italic text-gray-400 dark:text-gray-500">
+                      No skills added yet.
+                    </p>
+                  )}
+                </div>
+
+                {/* Divider */}
+                <div className="border-t border-gray-100 dark:border-gray-800" />
+
+                {/* Social Links */}
+                <div>
+                  <h3 className="mb-3 flex items-center gap-2 text-base font-bold text-gray-800 dark:text-white/90">
+                    <Link2 className="size-4 text-brand-500" />
+                    Social & Portfolio Links
+                  </h3>
+
+                  {isEditing ? (
+                    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                      {socialItems.map((item) => (
+                        <div key={item.key}>
+                          <label className="mb-1 block text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+                            {item.label}
+                          </label>
+                          <input
+                            type="text"
+                            value={formData.socialLinks[item.key]}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                socialLinks: {
+                                  ...formData.socialLinks,
+                                  [item.key]: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder={item.placeholder}
+                            className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-theme-xs text-gray-800 outline-none focus:border-brand-500 focus:bg-white dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : hasAnySocial ? (
+                    <div className="flex flex-wrap gap-2.5">
+                      {socialItems
+                        .filter((item) => Boolean(item.value))
+                        .map((item) => (
+                          <a
+                            key={item.key}
+                            href={normalizeUrl(item.value)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-2 text-theme-xs font-medium text-gray-700 transition hover:border-brand-300 hover:bg-brand-50/50 hover:text-brand-600 dark:border-gray-800 dark:bg-gray-800/40 dark:text-gray-200 dark:hover:border-brand-500/40 dark:hover:text-brand-400"
+                          >
+                            <Globe className="size-3.5 text-brand-500" />
+                            <span>{item.label}</span>
+                            <ExternalLink className="size-3 opacity-70" />
+                          </a>
+                        ))}
+                    </div>
+                  ) : (
+                    <p className="text-theme-sm italic text-gray-400 dark:text-gray-500">
+                      No social or portfolio links added yet.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex gap-3">
-            {isEditing ? (
-              <>
-                <button
-                  onClick={handleCancel}
-                  className="px-5 py-2.5 border-2 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-50 dark:hover:bg-white/[0.05] transition-all text-sm font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  disabled={!hasChanges || isUpdating}
-                  className="flex items-center justify-center px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl transition-all shadow-md disabled:opacity-50 text-sm font-semibold min-w-[100px]"
-                >
-                  {isUpdating ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Save'}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  onClick={() => setIsSettingsModalOpen(true)}
-                  className="p-2.5 text-gray-500 hover:text-brand-500 hover:bg-brand-50 dark:hover:bg-brand-500/10 rounded-xl transition-all"
-                  title="Settings"
-                >
-                  <Settings className="w-5 h-5" />
-                </button>
-                <button
-                  onClick={() => setIsEditing(true)}
-                  className="px-6 py-2.5 bg-brand-500 hover:bg-brand-600 text-white rounded-xl transition-all shadow-md text-sm font-semibold"
-                >
-                  Edit Profile
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+          {/* RIGHT COLUMN: Account & Security Summary */}
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-theme-xs sm:p-6 dark:border-gray-800 dark:bg-gray-900">
+              <div className="mb-5 flex items-center gap-2.5">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-brand-50 text-brand-500 dark:bg-brand-500/10">
+                  <Shield className="size-4.5" />
+                </span>
+                <div>
+                  <h2 className="text-base font-bold text-gray-800 dark:text-white/90">
+                    Account & Security
+                  </h2>
+                  <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+                    Workspace status and credentials
+                  </p>
+                </div>
+              </div>
 
-        {/* Upload Status */}
-        {file && isEditing && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-end px-8 py-4 bg-gray-50 dark:bg-white/[0.02]"
-          >
-            <span className="text-sm font-medium text-gray-600 dark:text-gray-400 mr-4 truncate max-w-xs">{file.name}</span>
-            <button
-              onClick={handleUpload}
-              disabled={isUploading}
-              className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition shadow-sm text-sm font-semibold flex items-center gap-2 disabled:opacity-50"
-            >
-              {isUploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-              Upload Avatar
-            </button>
-          </motion.div>
-        )}
-      </div>
-
-      {/* BODY */}
-      <div className="p-8 space-y-8 bg-white dark:bg-white/[0.02] border border-t-0 border-gray-200 dark:border-gray-800 shadow-sm rounded-b-2xl">
-        <h2 className="text-xl font-bold text-gray-900 dark:text-white/90">
-          Personal Information
-        </h2>
-
-        {/* Bio */}
-        <div className="max-w-3xl">
-          <label className="flex items-center text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">
-            <Book className="w-4 h-4 mr-2 text-brand-500" />
-            Bio
-          </label>
-          {isEditing ? (
-            <textarea
-              value={formData.bio}
-              onChange={(e: any) => setFormData({ ...formData, bio: e.target.value })}
-              rows={4}
-              placeholder="Tell us about yourself..."
-              className="w-full px-5 py-4 rounded-xl border-2 border-gray-200 dark:border-gray-700 bg-white dark:bg-[#18181b] focus:border-brand-500 focus:ring-0 outline-none transition-all resize-none"
-            />
-          ) : (
-            <div className="p-5 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-gray-800">
-              <p className="text-gray-700 dark:text-gray-300 min-h-[3rem] whitespace-pre-wrap leading-relaxed">
-                {user.bio || (
-                  <span className="text-gray-400 dark:text-gray-500 italic">
-                    No bio added yet.
+              <div className="space-y-3.5">
+                {/* Workspace Role */}
+                <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-gray-800/40">
+                  <span className="text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                    Workspace Role
                   </span>
-                )}
-              </p>
-            </div>
-          )}
-        </div>
+                  <span className="rounded-full bg-brand-50 px-2.5 py-0.5 text-theme-xs font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                    {user.role || "Member"}
+                  </span>
+                </div>
 
-        {/* Member Since */}
-        <div>
-          <label className="flex items-center text-sm font-bold text-gray-700 dark:text-gray-300 mb-3">
-            <Calendar className="w-4 h-4 mr-2 text-brand-500" />
-            Member Since
-          </label>
-          <div className="px-5 py-3 rounded-xl bg-gray-50 dark:bg-white/[0.03] border border-gray-100 dark:border-gray-800 text-sm font-medium text-gray-700 dark:text-gray-300 inline-block">
-            {new Date(user.createdAt).toLocaleDateString('en', {
-              year: 'numeric', month: 'long', day: 'numeric'
-            })}
+                {/* Account Status */}
+                <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-gray-800/40">
+                  <span className="text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                    Account Status
+                  </span>
+                  {user.isVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-50 px-2.5 py-0.5 text-theme-xs font-semibold text-success-600 dark:bg-success-500/15 dark:text-success-400">
+                      <CheckCircle className="size-3.5" />
+                      Verified
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-warning-50 px-2.5 py-0.5 text-theme-xs font-semibold text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+                      Pending
+                    </span>
+                  )}
+                </div>
+
+                {/* Login Method */}
+                <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-gray-800/40">
+                  <span className="text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                    Login Method
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-theme-xs font-semibold text-gray-700 dark:text-gray-200">
+                    <KeyRound className="size-3.5 text-brand-500" />
+                    {isGoogleUser ? "Google OAuth" : "Email & Password"}
+                  </span>
+                </div>
+
+                {/* Member Since */}
+                <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-gray-800/40">
+                  <span className="flex items-center gap-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                    <Calendar className="size-3.5" />
+                    Member Since
+                  </span>
+                  <span className="text-theme-xs font-semibold text-gray-700 dark:text-gray-200">
+                    {formatDate(user.createdAt)}
+                  </span>
+                </div>
+
+                {/* Last Updated */}
+                <div className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50/70 px-3.5 py-3 dark:border-gray-800 dark:bg-gray-800/40">
+                  <span className="flex items-center gap-1.5 text-theme-xs font-medium text-gray-500 dark:text-gray-400">
+                    <Clock className="size-3.5" />
+                    Last Updated
+                  </span>
+                  <span className="text-theme-xs font-semibold text-gray-700 dark:text-gray-200">
+                    {formatDate(user.updatedAt)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="mt-5 space-y-2.5 border-t border-gray-100 pt-5 dark:border-gray-800">
+                {!isGoogleUser && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPasswordModalOpen(true)}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-theme-sm font-medium text-gray-700 transition hover:bg-gray-50 hover:text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-white/5"
+                  >
+                    <KeyRound className="size-4 text-brand-500" />
+                    Change Password
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <Modal isOpen={isSettingsModalOpen} onClose={() => setIsSettingsModalOpen(false)} title="Settings" size="lg">
-        <Suspense fallback={<div className="p-8 flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin text-brand-500" /></div>}>
-          <LazySettingsPage />
+      {/* CHANGE PASSWORD MODAL */}
+      <Modal
+        isOpen={isPasswordModalOpen}
+        onClose={() => setIsPasswordModalOpen(false)}
+        title="Change Password"
+        size="md"
+      >
+        <Suspense
+          fallback={
+            <div className="flex items-center justify-center rounded-2xl border border-gray-200 bg-white p-10 shadow-theme-lg dark:border-gray-800 dark:bg-gray-900">
+              <Loader2 className="size-6 animate-spin text-brand-500" />
+            </div>
+          }
+        >
+          <LazyChangePasswordForm
+            onClose={() => setIsPasswordModalOpen(false)}
+          />
         </Suspense>
       </Modal>
     </>

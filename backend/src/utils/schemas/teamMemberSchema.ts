@@ -24,3 +24,15 @@ export const removeTeamMemberSchema = z.object({
 });
 
 export type RemoveTeamMemberInput = z.infer<typeof removeTeamMemberSchema>;
+
+export const inviteIdParamSchema = z.object({
+  inviteId: objectIdSchema,
+});
+
+export type InviteIdParamInput = z.infer<typeof inviteIdParamSchema>;
+
+export const leaveTeamParamSchema = z.object({
+  ownerId: objectIdSchema,
+});
+
+export type LeaveTeamParamInput = z.infer<typeof leaveTeamParamSchema>;

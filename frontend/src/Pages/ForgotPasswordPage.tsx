@@ -1,20 +1,26 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { Mail, Info, ArrowLeft } from 'lucide-react';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { AuthCard, Input } from '@/components/ui/reusableComponents';
-import { forgotPasswordSchema } from '@/utils/schemas/authSchemas';
-import { useForgotPasswordMutation } from '@/features/auth/authApi';
-import PageMeta from '@/components/common/PageMeta';
-
-const AnyInput = Input as any;
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import { Mail, Info, ArrowLeft, Loader2, CheckCircle } from "lucide-react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { AuthCard } from "@/components/ui/reusableComponents";
+import { forgotPasswordSchema } from "@/utils/schemas/authSchemas";
+import { useForgotPasswordMutation } from "@/features/auth/authApi";
+import PageMeta from "@/components/common/PageMeta";
+import {
+  MODAL_INPUT_CLASS,
+  MODAL_LABEL_CLASS,
+} from "@/components/common/FormModalShell";
 
 const ForgotPasswordPage: React.FC = () => {
-  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(forgotPasswordSchema) });
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({ resolver: zodResolver(forgotPasswordSchema) });
   const [forgotPassword, { isLoading, error }] = useForgotPasswordMutation();
   const [emailSent, setEmailSent] = useState(false);
-  const [submittedEmail, setSubmittedEmail] = useState('');
+  const [submittedEmail, setSubmittedEmail] = useState("");
 
   const onSubmit = async (data: any) => {
     setSubmittedEmail(data.email);
@@ -22,27 +28,36 @@ const ForgotPasswordPage: React.FC = () => {
       await forgotPassword(data.email).unwrap();
       setEmailSent(true);
     } catch (err) {
-      console.error('Forgot Password Request Failed:', err);
+      console.error("Forgot Password Request Failed:", err);
     }
   };
-  
+
   const requestError = (error as any)?.data?.message || null;
 
   if (emailSent) {
     return (
       <>
-        <PageMeta title="Email Sent | Task Management" description="Password reset email sent" />
-        <AuthCard 
+        <PageMeta
+          title="Email Sent | Taskora"
+          description="Password reset email sent"
+        />
+        <AuthCard
           title="Email Sent!"
           subtitle="Please check your inbox (and spam folder) for a link to reset your password."
           footer={
-            <Link to="/login" className="text-white hover:text-white/80 font-bold transition-all underline decoration-white/30 hover:decoration-white flex items-center justify-center gap-1">
-              <ArrowLeft className="w-4 h-4" /> Back to Sign In
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-1.5 font-semibold text-brand-500 hover:text-brand-600 hover:underline"
+            >
+              <ArrowLeft className="size-4" /> Back to Sign In
             </Link>
           }
         >
-          <div className="p-4 text-center bg-green-500/10 text-green-400 rounded-xl flex items-center justify-center gap-2 border border-green-500/30 font-medium">
-            <Mail className="w-5 h-5" /> Instructions sent to **{submittedEmail}**
+          <div className="flex items-center gap-3 rounded-xl border border-success-200 bg-success-50 p-4 text-theme-sm font-medium text-success-700 dark:border-success-500/20 dark:bg-success-500/10 dark:text-success-400">
+            <CheckCircle className="size-5 shrink-0 text-success-500" />
+            <span>
+              Instructions sent to <strong>{submittedEmail}</strong>
+            </span>
           </div>
         </AuthCard>
       </>
@@ -51,44 +66,69 @@ const ForgotPasswordPage: React.FC = () => {
 
   return (
     <>
-      <PageMeta title="Forgot Password | Task Management" description="Reset your password" />
-      <AuthCard 
+      <PageMeta
+        title="Forgot Password | Taskora"
+        description="Reset your password"
+      />
+      <AuthCard
         title="Forgot Password"
-        subtitle="Enter your email address and we'll send you a link to reset your password."
+        subtitle="Enter your email address and we will send you a reset link."
         footer={
-          <Link to="/login" className="text-white hover:text-white/80 font-bold transition-all underline decoration-white/30 hover:decoration-white flex items-center justify-center gap-1">
-            <ArrowLeft className="w-4 h-4" /> Back to Sign In
+          <Link
+            to="/login"
+            className="inline-flex items-center justify-center gap-1.5 font-semibold text-brand-500 hover:text-brand-600 hover:underline"
+          >
+            <ArrowLeft className="size-4" /> Back to Sign In
           </Link>
         }
       >
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
-          <AnyInput 
-            label="Email Address" 
-            type="email" 
-            placeholder="Enter your registered email"
-            icon={<Mail className="w-5 h-5 text-gray-400" />}
-            {...register("email", { 
-              required: "Email is required to reset password.",
-              pattern: {
-                value: /^\S+@\S+$/i,
-                message: "Invalid email address."
-              }
-            })}
-            error={errors.email?.message} 
-          />
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div>
+            <label className={MODAL_LABEL_CLASS}>
+              Email Address <span className="text-error-500">*</span>
+            </label>
+            <div className="relative">
+              <input
+                type="email"
+                placeholder="Enter your registered email"
+                {...register("email", {
+                  required: "Email is required to reset password.",
+                  pattern: {
+                    value: /^\S+@\S+$/i,
+                    message: "Invalid email address.",
+                  },
+                })}
+                className={`${MODAL_INPUT_CLASS} pr-10`}
+              />
+              <Mail className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+            </div>
+            {errors.email?.message && (
+              <p className="mt-1 text-theme-xs text-error-600 dark:text-error-500">
+                {String(errors.email.message)}
+              </p>
+            )}
+          </div>
 
           {requestError && (
-            <div className="text-sm text-red-500 bg-red-500/10 p-3 rounded-xl border border-red-500/30 flex items-center justify-center gap-2 font-medium">
-              <Info className="w-4 h-4" /> {requestError}
+            <div className="flex items-center gap-2 rounded-xl border border-error-200 bg-error-50 p-3 text-theme-xs text-error-600 dark:border-error-500/20 dark:bg-error-500/10 dark:text-error-400">
+              <Info className="size-4 shrink-0" />
+              <span>{requestError}</span>
             </div>
           )}
-          
-          <button 
-            type="submit" 
+
+          <button
+            type="submit"
             disabled={isLoading}
-            className="w-full py-3 px-4 bg-white text-black rounded-full font-semibold shadow-md hover:bg-white/90 active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-theme-sm font-medium text-white shadow-theme-xs transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isLoading ? <div className="w-5 h-5 border-2 border-black/30 border-t-black rounded-full animate-spin" /> : "Send Reset Link"}
+            {isLoading ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Sending Reset Link...
+              </>
+            ) : (
+              "Send Reset Link"
+            )}
           </button>
         </form>
       </AuthCard>

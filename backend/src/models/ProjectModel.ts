@@ -3,7 +3,7 @@ import mongoose, { type Document } from 'mongoose';
 export interface IProjectAnalytics {
   lastAnalyzed?: Date | null;
   healthSummary?: string;
-  bottlenecks?: any;
+  bottlenecks?: unknown;
   totalTasks?: number;
   completedTasks?: number;
   avgDailyTasks?: number;
@@ -15,7 +15,7 @@ export interface IProject extends Document {
   description?: string;
   owner: mongoose.Types.ObjectId;
   settings?: {
-    taskDefaults?: Record<string, any>;
+    taskDefaults?: Record<string, unknown>;
   };
   projectAnalytics?: IProjectAnalytics;
   createdAt: Date;

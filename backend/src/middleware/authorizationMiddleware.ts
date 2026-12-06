@@ -9,10 +9,10 @@ import type { FastifyRequest, FastifyReply } from 'fastify';
  */
 export const requireProjectRole = (allowedRoles: string[]) => {
   return async (request: FastifyRequest, _reply?: FastifyReply): Promise<void> => {
-    const { projectId, id } = (request.params as any) || {};
+    const { projectId, id } = (request.params as { projectId?: string; id?: string }) || {};
     const userId = request.user?._id;
 
-    let actualProjectId = projectId;
+    let actualProjectId: string | { toString(): string } | undefined = projectId;
 
     if (!actualProjectId && id) {
       const task = await Task.findById(id).select('project');
@@ -49,35 +49,35 @@ export const requireProjectRole = (allowedRoles: string[]) => {
  */
 export const requireOwnership = (resourceType: 'task' | 'project') => {
   return async (request: FastifyRequest, _reply?: FastifyReply): Promise<void> => {
-    const { id } = (request.params as any) || {};
+    const { id } = (request.params as { id?: string }) || {};
     const userId = request.user?._id;
 
-    let resource: any;
-
     switch (resourceType) {
-      case 'task':
-        resource = await Task.findById(id);
-        if (!resource) {
+      case 'task': {
+        const taskResource = await Task.findById(id);
+        if (!taskResource) {
           throw CustomError.NotFound('Task not found.');
         }
 
-        if (resource.project) {
+        if (taskResource.project) {
           const member = await ProjectMember.findOne({
-            project: resource.project,
+            project: taskResource.project,
             user: userId,
           });
           if (!member) {
             throw CustomError.Forbidden('Access denied. You are not a project member.');
           }
           request.projectMember = member;
-        } else if (!resource.owner.equals(userId)) {
+        } else if (!taskResource.owner.equals(userId)) {
           throw CustomError.Forbidden('Access denied. You do not own this task.');
         }
+        request.task = taskResource;
         break;
+      }
 
-      case 'project':
-        resource = await Project.findById(id);
-        if (!resource) {
+      case 'project': {
+        const projectResource = await Project.findById(id);
+        if (!projectResource) {
           throw CustomError.NotFound('Project not found.');
         }
 
@@ -91,13 +91,13 @@ export const requireOwnership = (resourceType: 'task' | 'project') => {
         }
 
         request.projectMember = member;
+        request.project = projectResource;
         break;
+      }
 
       default:
         throw new Error(`Unknown resource type: ${resourceType}`);
     }
-
-    request[resourceType] = resource;
   };
 };
 
@@ -108,7 +108,7 @@ export const canModifyTask = async (
   request: FastifyRequest,
   _reply?: FastifyReply
 ): Promise<void> => {
-  const { id } = (request.params as any) || {};
+  const { id } = (request.params as { id?: string }) || {};
   const userId = request.user?._id;
 
   const task = await Task.findById(id);
@@ -154,7 +154,7 @@ export const canDeleteTask = async (
   request: FastifyRequest,
   _reply?: FastifyReply
 ): Promise<void> => {
-  const { id } = (request.params as any) || {};
+  const { id } = (request.params as { id?: string }) || {};
   const userId = request.user?._id;
 
   const task = await Task.findById(id);
@@ -193,7 +193,7 @@ export const requireProjectOwner = async (
   request: FastifyRequest,
   _reply?: FastifyReply
 ): Promise<void> => {
-  const { id } = (request.params as any) || {};
+  const { id } = (request.params as { id?: string }) || {};
   const userId = request.user?._id;
 
   const project = await Project.findById(id);

@@ -1,4 +1,4 @@
-import mongoose, { type Document, type Model } from 'mongoose';
+import mongoose, { type Document } from 'mongoose';
 import bcrypt from 'bcrypt';
 import crypto from 'crypto';
 import CustomError from '../utils/customError';
@@ -11,10 +11,16 @@ export interface IUserPreferences {
 export interface IPersonalAnalytics {
   lastAnalyzed?: Date;
   summary?: string;
-  priorityBreakdown?: Record<string, any>;
+  priorityBreakdown?: Record<string, unknown>;
   totalTasks?: number;
   completedTasks?: number;
   avgDailyTasks?: number;
+}
+
+export interface ISocialLinks {
+  github?: string;
+  linkedin?: string;
+  website?: string;
 }
 
 export interface IUser extends Document {
@@ -23,6 +29,12 @@ export interface IUser extends Document {
   password?: string;
   role: 'Owner' | 'Admin' | 'Member' | 'Viewer';
   name: string;
+  bio?: string;
+  jobTitle?: string;
+  location?: string;
+  phone?: string;
+  skills?: string[];
+  socialLinks?: ISocialLinks;
   avatar: string;
   isVerified: boolean;
   verificationToken?: string;
@@ -31,6 +43,7 @@ export interface IUser extends Document {
   passwordResetExpires?: Date;
   googleId?: string;
   preferences: IUserPreferences;
+  settings?: Record<string, unknown>;
   loginAttempts: number;
   lockUntil?: Date;
   personalAnalytics?: IPersonalAnalytics;
@@ -41,8 +54,8 @@ export interface IUser extends Document {
   correctPassword(candidatePassword: string, userPasswordHash: string): Promise<boolean>;
   createPasswordResetToken(): string;
   createEmailVerificationToken(): string;
-  incLoginAttempts(): Promise<any>;
-  resetLoginAttempts(): Promise<any>;
+  incLoginAttempts(): Promise<unknown>;
+  resetLoginAttempts(): Promise<unknown>;
 }
 
 const userSchema = new mongoose.Schema<IUser>(
@@ -70,6 +83,39 @@ const userSchema = new mongoose.Schema<IUser>(
       trim: true,
       maxlength: 100,
     },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: '',
+    },
+    jobTitle: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+      default: '',
+    },
+    location: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: '',
+    },
+    phone: {
+      type: String,
+      trim: true,
+      maxlength: 30,
+      default: '',
+    },
+    skills: {
+      type: [String],
+      default: [],
+    },
+    socialLinks: {
+      github: { type: String, trim: true, maxlength: 200, default: '' },
+      linkedin: { type: String, trim: true, maxlength: 200, default: '' },
+      website: { type: String, trim: true, maxlength: 200, default: '' },
+    },
     avatar: {
       type: String,
       default: 'profile.png',
@@ -90,6 +136,10 @@ const userSchema = new mongoose.Schema<IUser>(
     preferences: {
       theme: { type: String, default: 'system' },
       notifications: { type: Boolean, default: true },
+    },
+    settings: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
     loginAttempts: {
       type: Number,
@@ -176,7 +226,9 @@ userSchema.methods.incLoginAttempts = async function (this: IUser) {
     });
   }
 
-  const updates: any = { $inc: { loginAttempts: 1 } };
+  const updates: { $inc: { loginAttempts: number }; $set?: { lockUntil: Date } } = {
+    $inc: { loginAttempts: 1 },
+  };
   const MAX_LOGIN_ATTEMPTS = 5;
   const LOCK_TIME = 15 * 60 * 1000;
 

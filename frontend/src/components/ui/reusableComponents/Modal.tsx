@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, type Variants } from 'framer-motion';
 
 export interface ModalProps {
@@ -39,10 +40,6 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, size = 
     if (isOpen) {
       document.body.style.overflow = 'hidden';
 
-      if (modalRef.current) {
-        modalRef.current.focus();
-      }
-
       const handleEscape = (event: KeyboardEvent) => {
         if (event.key === 'Escape') {
           onClose();
@@ -75,11 +72,11 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, size = 
     exit: { y: '100vh', opacity: 0, scale: 0.9 },
   };
 
-  return (
+  const modalContent = (
     <AnimatePresence initial={false} mode="wait" onExitComplete={() => null}>
       {isOpen && (
         <motion.div
-          className="fixed inset-0 z-50 overflow-y-auto backdrop-blur-md bg-black/40 dark:bg-black/60 flex items-center justify-center p-4"
+          className="fixed inset-0 z-[100000] flex items-start justify-center overflow-y-auto bg-gray-950/55 p-3 backdrop-blur-sm sm:items-center sm:p-4 dark:bg-black/70"
           ref={modalRef}
           tabIndex={-1}
           role="dialog"
@@ -90,7 +87,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, size = 
           exit={{ opacity: 0 }}
         >
           <motion.div
-            className={`w-full ${maxWidthClass} overflow-hidden`}
+            className={`my-auto w-full ${maxWidthClass} overflow-hidden`}
             onClick={(e) => e.stopPropagation()}
             variants={dropIn}
             initial="hidden"
@@ -103,4 +100,8 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children, size = 
       )}
     </AnimatePresence>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 };
