@@ -128,8 +128,8 @@
 
 1. **Clone the repository**
 ```bash
-git clone https://github.com/FardinKhan-Dev/Task-Management-App-with-AI.git
-cd Task-Management-App-with-AI
+git clone https://github.com/FardinKhan-Dev/Taskora.git
+cd Taskora
 ```
 
 2. **Install dependencies**
@@ -145,48 +145,57 @@ npm install --legacy-peer-deps
 
 3. **Environment Configuration**
 
-Create `.env` files in `backend/` and `frontend/`:
+Copy `.env.example` to `.env` in both `backend/` and `frontend/`:
 
 ```env
 # Backend .env
 NODE_ENV=development
 PORT=3000
+WORKER_PORT=8080
 
-# Frontend URL for CORS
+# Frontend URL & CORS (Browser runs on host, so keep localhost even in Docker)
 CORS_ORIGIN=http://localhost:5173
 FRONTEND_URL=http://localhost:5173
 
-# Database
+# Database (MongoDB)
+# Docker local MongoDB:
+DEV_MONGODB_URI=mongodb://mongodb:27017/taskmanager
+# Non-Docker local or MongoDB Atlas (Production):
 MONGODB_URI=mongodb://localhost:27017/taskmanager
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_URL=your-redis-url-from-upstash
 
-# JWT
-JWT_ACCESS_SECRET=your-super-secret-jwt-key
-JWT_REFRESH_SECRET=your-super-secret-jwt-key
+# Redis (Cache & BullMQ Queues)
+# Docker local Redis:
+DEV_REDIS_URL=redis://redis:6379
+REDIS_HOST=redis
+REDIS_PORT=6379
+# Non-Docker / Cloud Redis (Redis Labs or Upstash):
+REDIS_URL=redis://default:YOUR_PASSWORD@YOUR_ENDPOINT:6379
+
+# JWT Authentication
+JWT_ACCESS_SECRET=your-super-secret-access-key
+JWT_REFRESH_SECRET=your-super-secret-refresh-key
 ACCESS_TOKEN_EXPIRES_IN=30m
 REFRESH_TOKEN_EXPIRES_IN=7d
 
-# Google OAuth Settings
+# Google OAuth2
 GOOGLE_CLIENT_ID=your-google-client-id
 GOOGLE_CLIENT_SECRET=your-google-client-secret
 GOOGLE_CALLBACK_URL=http://localhost:3000/api/v2/auth/google/callback
 
 # Google Gemini AI
-GEMINI_API_KEY=your-gemini-api-key
+GEMINI_API_KEY=your-gemini-api-key-here
 
-# Cloudinary (Optional)
+# Cloudinary (Optional - for avatar/image uploads)
 CLOUDINARY_CLOUD_NAME=your-cloud-name
 CLOUDINARY_API_KEY=your-api-key
 CLOUDINARY_API_SECRET=your-api-secret
 
-# Email Settings
-EMAIL_HOST=smtp.example.com
+# Email (Nodemailer SMTP)
+EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
-EMAIL_USER=your-email@example.com
-EMAIL_PASS=your-email-password
-EMAIL_FROM=Taskora <your-email@example.com>
+EMAIL_USER=your-email@gmail.com
+EMAIL_PASS=your-app-password
+EMAIL_FROM=Taskora <your-email@gmail.com>
 
 # Frontend .env
 VITE_API_URL=http://localhost:3000
